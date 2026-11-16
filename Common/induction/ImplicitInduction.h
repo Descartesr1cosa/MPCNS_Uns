@@ -32,6 +32,10 @@ public:
     bool has_ideal() const { return ideal_; }
     bool has_hall() const { return hall_; }
 
+    // Arbitrary resistive profile instead of the Mercury window of the Config (Lunar branch): eta_edge[e] = nondimensional magnetic diffusivity
+    // of every local edge (0 = no resistive coupling).  Call once after construction, with the same value of `any` on every rank (collective use).
+    void set_edge_resistivity(const std::vector<double> &eta_edge);
+
     // Frozen data of the step: total cell field B0 (3 per local cell) and electron density n_e,eff per local cell (0 for non-fluid cells).
     void set_frozen_state(const double *B0_cell, const double *ne_eff_cell);
 

@@ -1,6 +1,7 @@
 // Cubed-sphere shell.  Nodes are keyed by integer cube-surface lattice points
 // (a,b,c) in [-N,N]^3 with max|.| = N and a radial layer index, so the panel
 // seams and the 8 cube corners (valence 3) merge without any coordinate matching.
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <tuple>
@@ -76,9 +77,50 @@ HexMesh make_cubed_sphere_shell(const CubedSphereSpec &s)
                         if (dot(cross(e1, e2), e3) < 0) { std::swap(v[1], v[2]); std::swap(v[5], v[6]); }
                         h.hex.push_back(v);
                         h.material.push_back(k < s.n_solid ? kSolid : kFluid);
-                        if (k == 0) h.tagged.push_back({{v[0], v[1], v[2], v[3]}, 1});
+                        if (k == 0 && !s.core_cube) h.tagged.push_back({{v[0], v[1], v[2], v[3]}, 1});
                         if (k == nr - 1) h.tagged.push_back({{v[4], v[5], v[6], v[7]}, 2});
                     }
+    if (s.core_cube) // solid ball r < r_in, conforming with layer 0 of the panels
+    {
+        std::map<std::tuple<int, int, int>, Id> core;
+        auto cnode = [&](const int q[3]) -> Id {
+            bool surf = false;
+            for (int a = 0; a < 3; ++a) surf |= q[a] == 0 || q[a] == M;
+            if (surf) return node(q, 0); // the same node as the panel shell
+            const auto key = std::make_tuple(q[0], q[1], q[2]);
+            auto it = core.find(key);
+            if (it != core.end()) return it->second;
+            Vec3 sv(2.0 * q[0] / M - 1.0, 2.0 * q[1] / M - 1.0, 2.0 * q[2] / M - 1.0);
+            const double rho = std::max({std::abs(sv.x), std::abs(sv.y), std::abs(sv.z)});
+            Vec3 x;
+            if (rho > 0)
+            {
+                const Vec3 u = (1.0 / rho) * sv;
+                Vec3 d(std::tan(pi4 * u.x), std::tan(pi4 * u.y), std::tan(pi4 * u.z));
+                d *= 1.0 / norm(d);
+                x = s.r_in * ((1.0 - rho * rho) * s.core_shape * sv + (rho * rho * rho) * d);
+            }
+            const Id id = static_cast<Id>(h.x.size());
+            h.x.push_back(x);
+            core.emplace(key, id);
+            return id;
+        };
+        for (int i = 0; i < M; ++i)
+            for (int j = 0; j < M; ++j)
+                for (int k = 0; k < M; ++k)
+                {
+                    std::array<Id, 8> v;
+                    for (int q = 0; q < 8; ++q)
+                    {
+                        const int lat[3] = {i + (q & 1), j + ((q >> 1) & 1), k + ((q >> 2) & 1)};
+                        v[q] = cnode(lat);
+                    }
+                    const Vec3 e1 = h.x[v[1]] - h.x[v[0]], e2 = h.x[v[2]] - h.x[v[0]], e3 = h.x[v[4]] - h.x[v[0]];
+                    if (dot(cross(e1, e2), e3) < 0) { std::swap(v[1], v[2]); std::swap(v[5], v[6]); }
+                    h.hex.push_back(v);
+                    h.material.push_back(kSolid);
+                }
+    }
     return h;
 }
 } // namespace uns

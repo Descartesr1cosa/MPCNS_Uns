@@ -51,7 +51,7 @@ if(UNS_BUILD_TESTS)
   enable_testing()
 endif()
 
-# ---- applications (Common = shared MHD blocks, MercuryUns = Mercury, MarsUns = Mars) ------------------------------------------------------------
+# ---- applications (Common = shared MHD blocks, MercuryUns = Mercury, MarsUns = Mars, LunarUns = Moon) ------------------------------------------------------------
 add_subdirectory(Preprocess)
 if(UNS_BUILD_MERCURY)
   find_package(MPI COMPONENTS CXX)
@@ -59,8 +59,9 @@ if(UNS_BUILD_MERCURY)
     add_subdirectory(Common)
     add_subdirectory(MercuryUns)
     add_subdirectory(MarsUns)
+    add_subdirectory(LunarUns)
   else()
-    message(STATUS "MPI not found: MercuryUns, MarsUns and uns_comm are skipped")
+    message(STATUS "MPI not found: MercuryUns, MarsUns, LunarUns and uns_comm are skipped")
   endif()
 endif()
 

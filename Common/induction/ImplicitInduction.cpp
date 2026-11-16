@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace mhd
 {
@@ -100,6 +101,15 @@ ImplicitInduction::ImplicitInduction(const LocalMesh &lm, const Geometry &geo, c
     ide_.assign(ne, 0.0);
     tmp_.assign(ne, 0.0);
     if (use_ilu_ && active() && !ideal_) build_precond_pattern();
+}
+
+void ImplicitInduction::set_edge_resistivity(const std::vector<double> &eta)
+{
+    const Id ne = lm_.mesh.cx.n_edges();
+    if (static_cast<Id>(eta.size()) != ne) throw std::runtime_error("ImplicitInduction::set_edge_resistivity: one value per local edge expected");
+    for (Id e = 0; e < ne; ++e) m_[e] = eta[e] > 0 ? eta[e] / geo_.star1[e] : 0.0;
+    resistive_ = true;
+    if (use_ilu_ && !ideal_) build_precond_pattern(); // the ILU pattern carries m_
 }
 
 void ImplicitInduction::set_frozen_state(const double *B0, const double *ne_eff)

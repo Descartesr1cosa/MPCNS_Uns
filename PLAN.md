@@ -3,7 +3,7 @@
 最后更新：2026-11-07（与代码核对）。M0–M4、M5a、M6（Hall/电阻/双极，半隐式）、M9（稳态加速）、M10（火星十离子分支）已完成；水星算例一阶与二阶（加相对限制器 `recon_rel_limit`）格式均可在粗网格跑到 t=25，二阶失稳原因见 `docs/MercuryRun.md` 的 Diagnosis。本文件同时是**方案**和**进度记录**，每个里程碑完成后更新第 5 节。
 
 > 多重网格 / 局部伪时间步（稳态模式）的数学、实验与开发记录见 [docs/Multigrid.md](docs/Multigrid.md)。
-> 火星十离子分支（`MarsUns/`，含源项点隐式处理）见 [MarsUns/docs/Mars.md](MarsUns/docs/Mars.md)；代码按 `Common/`（模型无关）/ `MercuryUns/` / `MarsUns/` 划分，见 [README.md](README.md)。
+> 火星十离子分支（`MarsUns/`，含源项点隐式处理）见 [MarsUns/docs/Mars.md](MarsUns/docs/Mars.md)；月球分支（`LunarUns/`，单流体 + 电阻性内部）见 [LunarUns/docs/Lunar.md](LunarUns/docs/Lunar.md)；代码按 `Common/`（模型无关）/ `MercuryUns/` / `MarsUns/` 划分，见 [README.md](README.md)。
 > 数值方法的数学表达与参考文献见 [docs/Methods.md](docs/Methods.md)；水星算例的进度与对比见 [docs/MercuryRun.md](docs/MercuryRun.md)。
 
 ## 1. 目标
@@ -46,9 +46,10 @@ MPCNS_Uns/
 ├─ Common/                    与模型无关的 MHD 部件（namespace mhd）：config physics state boundary fluid induction diagnostics io app
 ├─ MercuryUns/                水星专有：driver/ multigrid/ initial/ physics/(外逸层、回旋、双极) fluid/(Na+ 源项) induction/(内部电阻)
 ├─ MarsUns/                   火星专有：driver/ physics/ docs/ tools/ tests/
+├─ LunarUns/                  月球专有：driver/ physics/(电导率剖面) docs/ tools/ tests/
 ├─ tests/  tools/             单元与回归测试；check_vtu.py、run_selftest.sh、conv_report.py、compare_states.py、legacy_compare/、vtu2tec/（Tecplot 转换）
 ├─ docs/                      Conventions  FileFormats  HallTodo  IdealEMF  Methods  Multigrid  MercuryRun  Solver（MarsUns/docs/Mars.md 为火星分支）
-├─ case_template/             `install.sh <work> Mercury|Mars` 安装的运行目录模板（config.yml + mesh/partition/refine/physics/numerics/run.txt，每个参数只有一份）
+├─ case_template/             `install.sh <work> Mercury|Mars|Lunar` 安装的运行目录模板（config.yml + mesh/partition/refine/physics/numerics/run.txt，每个参数只有一份）
 ├─ Run/                       算例（数据不入库）
 └─ legacy/                    MPCNS_Mercury 与旧 Preprocess 的原样拷贝
 ```
@@ -86,6 +87,7 @@ MPCNS_Uns/
 | M9 | 稳态加速：局部伪时间步 + 代数聚合 FAS 多重网格（流体部分，B 在粗层冻结） | 🟡 | 代码、单元测试、粗/细网格对比已做；数学与全部实验记录见 `docs/Multigrid.md`；用法见 `numerics.txt` 的稳态选项；快速模式（R=32+4 层 MG）约少 21 倍迭代但稳态误差 15–70 %，R=4 约少 8 倍迭代、误差几 %；B 的收敛是剩余瓶颈，下一步见 `docs/Multigrid.md` 第 8 节 |
 | M8 | 粗解 → 加密 → 续算全流程；Tecplot 输出；文档 | ✅ | 全流程在合成算例（`tools/run_pipeline_demo.sh`）和真实水星算例（CASE 目录 01–04，粗 24192 → 细 12.5 万 / 57.5 万单元）上打通；性能测量见 `docs/MercuryRun.md`；Tecplot 经 `tools/vtu2tec`（本机无 Tecplot，用独立 `tecio` 读器验证） |
 | M10 | 火星十离子分支 `MarsUns`，代码拆为 `Common/` + `MercuryUns/` + `MarsUns/` | ✅ | 十离子、光化学、大气/壳场偶极子、点隐式源项（回旋/拖曳/热松弛）、半隐式 Hall 复用 `ImplicitInduction`；`test_mars_np1/np4`；记录见 `MarsUns/docs/Mars.md`；未做与结构网格 MarsZ5 的逐点对比 |
+| M12 | 月球分支 `LunarUns`（2026-11-16）：单 H⁺ 流体、吸收月面、Hall + 双极（半隐式），月球内部电阻（电导率表 σ(r)，0.85 R 以内对数插值、以上线性，η 上限 `lunar_eta_cap`）；立方球 + 实心核心立方体网格（`cs_core_cube`，无内边界）；CASE 模板 01–04 | ✅ | `test_lunar_np1/np4`；粗网格 t=20（50 s，12 rank）与加密网格续算可运行；见 `LunarUns/docs/Lunar.md`；未与 LunarZ3 逐点对比 |
 | M11 | 使用体验：`install.sh <work> Mercury|Mars` 生成 CASE 运行目录（01_Meshgen…），`config.yml`（路径/进程数）+ 按类型分文件的 txt（每个参数只有一份），求解器自动 mpirun；Windows 可移植（WSL2 / MS-MPI，未在 Windows 上实测） | ✅ | 与旧输入逐步对比结果一致；见 `case_template/README.md` |
 
 ### M3 的实现要点与限制
@@ -126,7 +128,7 @@ MPCNS_Uns/
 ```sh
 export PATH=/workspace/software/openmpi-5.0.11/bin:$PATH
 cmake -S . -B build && cmake --build build -j
-cd build && ctest                       # 23 个测试（水星/库 21，火星 2；np=1…7，最多 7 进程）
+cd build && ctest                       # 25 个测试（水星/库 21，火星 2，月球 2；np=1…7，最多 7 进程）
 ./build/Preprocess/mpcns_pre tools/demo/demo_mesh.txt case_template/common/partition.txt output_dir=Run/demo/geometry proc_num=8
 tools/run_selftest.sh build /tmp/uns_selftest      # 生成 + 多进程 CT 自检
 tools/run_refine_demo.sh build /tmp/uns_demo       # 粗网格 → 合成粗解 → 加密 → 分区 → 细网格 CT 自检

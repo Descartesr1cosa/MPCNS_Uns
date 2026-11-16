@@ -83,6 +83,9 @@ Mesh make_mesh(const Params &p)
         const auto lo = p.get_doubles("cs_ell_lo"), hi = p.get_doubles("cs_ell_hi");
         if (lo.size() == 3) s.ell_lo = {lo[0], lo[1], lo[2]};
         if (hi.size() == 3) s.ell_hi = {hi[0], hi[1], hi[2]};
+        // solid ball instead of the inner hole (Moon): core cube r < cs_r_in, conforming with the panels
+        s.core_cube = p.get_bool("cs_core_cube", false);
+        s.core_shape = p.get_double("cs_core_shape", s.core_shape);
         return build_mesh(make_cubed_sphere_shell(s));
     }
     throw std::runtime_error("unknown mesh_source '" + src + "' (box|cubed_sphere; plot3d/gmsh readers: see PLAN.md)");

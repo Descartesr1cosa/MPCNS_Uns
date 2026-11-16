@@ -1,11 +1,12 @@
 # CASE — how to work with it
 
-Created by `./install.sh <work-dir> [Mercury|Mars]` (or `cmake --install build --prefix <work-dir>`): one model per CASE.
+Created by `./install.sh <work-dir> [Mercury|Mars|Lunar]` (or `cmake --install build --prefix <work-dir>`): one model per CASE.
 Every step is a numbered folder: **enter it, check `config.yml` and the `*.txt`, run the one program in it.**
 
 ```
 Mercury:  01_Meshgen ./mpcns_pre  ->  02_MercuryRun ./MercuryUns  ->  03_MercuryRefine ./mpcns_pre  ->  04_MercuryRunFine ./MercuryUns
 Mars:     01_Meshgen ./mpcns_pre  ->  02_MarsRun ./MarsUns
+Lunar:    01_Meshgen ./mpcns_pre  ->  02_LunarRun ./LunarUns  ->  03_LunarRefine ./mpcns_pre  ->  04_LunarRunFine ./LunarUns
 ```
 
 ## Where does a parameter live?  (every key exists in exactly one file)
@@ -15,14 +16,14 @@ Mars:     01_Meshgen ./mpcns_pre  ->  02_MarsRun ./MarsUns
 | file | kind of setting | examples |
 |---|---|---|
 | `config.yml` | paths, task, parallel launch, which txt files to read | `geometry_dir`, `output_dir`, `init_fields`, `nproc`, `mpi_launcher`, `Crustal_Dipoles_File`, `settings:` |
-| `mesh.txt` (01) | mesh generation method and sizes | `cs_ncube`, `cs_nr`, `cs_r_stretch` (growth rate), `cs_ell_lo/hi` |
+| `mesh.txt` (01) | mesh generation method and sizes | `cs_ncube`, `cs_nr`, `cs_r_stretch` (growth rate), `cs_ell_lo/hi`, `cs_core_cube` (Lunar: solid ball) |
 | `partition.txt` (01) | partition method, cost model (03 re-uses 01's) | `partition_method`, `cost_*` |
 | `refine.txt` (03) | refinement regions and indicators | `refine_max_level`, `refine_region_N`, `refine_indicator_N` |
-| `physics.txt` (02) | constants, solar wind, planet, model switches, boundary conditions | `sw_*`, `dipole_*`, `is_Hall_Efield`, `bc_*` |
+| `physics.txt` (02) | constants, solar wind, planet, model switches, boundary conditions | `sw_*`, `dipole_*`, `is_Hall_Efield`, `bc_*`, `lunar_sigma_*` (Lunar conductivity table) |
 | `numerics.txt` (02) | time step, order, limiter, induction solver, steady-state options | `CFL`, `second_order`, `induction_rtol` |
 | `run.txt` (02, 04) | end time, logging and output | `max_Time`, `log_every`, `output_step`, `restart_step` |
 
-Step 04 reads the physics and numerics of step 02 (single copy) and has its own `run.txt`; step 03 reads 01's `partition.txt`.
+Step 04 reads the physics and numerics of step 02 (single copy, Mercury and Lunar) and has its own `run.txt`; step 03 reads 01's `partition.txt`.
 `config.yml` format: flat `key: value`, `#` comments; `settings: [a.txt, b.txt]` lists the txt files read (later wins, then the yml keys).
 txt format: `type name value  // comment`.
 

@@ -1,11 +1,12 @@
 # MPCNS_Uns
 Fully unstructured, DEC-preserving Hall-MHD on a signed cell complex (cell -> face -> edge -> node), for the magnetospheres of
-Mercury (two ions, H+ / Na+) and Mars (ten ions).  See [PLAN.md](PLAN.md) for the plan, design decisions and status.
+Mercury (two ions, H+ / Na+), Mars (ten ions) and the Moon (one ion, resistive interior from a conductivity table).  See [PLAN.md](PLAN.md) for the plan, design decisions and status.
 
 ## Quick start: install a ready-to-run CASE
 ```
-./install.sh /path/to/work Mercury     # or Mars;  = cmake build + cmake --install build --prefix /path/to/work -DUNS_CASE_MODEL=...
+./install.sh /path/to/work Mercury     # or Mars, Lunar;  = cmake build + cmake --install build --prefix /path/to/work -DUNS_CASE_MODEL=...
 cd /path/to/work/CASE/01_Meshgen && ./mpcns_pre          # then 02_MercuryRun: ./MercuryUns, 03_MercuryRefine, 04_MercuryRunFine
+                                                          # (Lunar: 02_LunarRun ./LunarUns, 03_LunarRefine, 04_LunarRunFine)
 ```
 Each step folder holds the program, a `config.yml` (paths, ranks) and the parameter files by kind (`mesh/partition/refine/physics/numerics/run.txt`); the solver starts MPI itself.  Which parameter lives where: [case_template/README.md](case_template/README.md) (templates = the only copy of the input files).
 
@@ -30,13 +31,15 @@ MercuryUns/     Mercury only (namespace mercury): driver/Solver, multigrid, init
                 two-ion ambipolar term, interior resistivity
 MarsUns/        Mars only (namespace mars): driver/MarsSolver, physics/ (ten ions, photochemistry, atmosphere, crustal dipoles),
                 docs/, tools/, tests/
+LunarUns/       Moon only (namespace lunar): driver/LunarSolver (one H+ fluid, absorbing surface, Hall + ambipolar, resistive interior),
+                physics/Conductivity (sigma(r) table -> eta), docs/, tools/, tests/
 tests/          library + Mercury + shared-block tests;   MarsUns/tests/  Mars tests
 docs/           Mercury-side and general documentation;   MarsUns/docs/Mars.md  Mars branch
 case_template/  input templates installed by install.sh (config.yml + txt per step)
 ```
-Executables: `build/Preprocess/mpcns_pre`, `build/MercuryUns/MercuryUns`, `build/MarsUns/MarsUns`.
+Executables: `build/Preprocess/mpcns_pre`, `build/MercuryUns/MercuryUns`, `build/MarsUns/MarsUns`, `build/LunarUns/LunarUns`.
 
-Docs: [PLAN.md](PLAN.md) (plan + milestone status), docs/MercuryRun.md (Mercury state, open problems, read first when resuming), docs/Methods.md (math), docs/Multigrid.md, docs/Solver.md, MarsUns/docs/Mars.md.
-Tests: `cd build && ctest` (23 tests).
+Docs: [PLAN.md](PLAN.md) (plan + milestone status), docs/MercuryRun.md (Mercury state, open problems, read first when resuming), docs/Methods.md (math), docs/Multigrid.md, docs/Solver.md, MarsUns/docs/Mars.md, LunarUns/docs/Lunar.md.
+Tests: `cd build && ctest` (25 tests).
 
 Output: ParaView reads the VTU/PVD files directly; for Tecplot convert with `tools/vtu2tec/vtu2tec.py` driven by `tools/vtu2tec/config.yml` (binary .plt, see docs/FileFormats.md).
