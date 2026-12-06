@@ -1,0 +1,31 @@
+{
+  "commit": "eb8fe013ebdd8869ff70b84550dacdf9d3fb92c3",
+  "command": [
+    "C:\\Program Files\\Microsoft MPI\\Bin\\mpiexec.exe",
+    "-n",
+    "6",
+    "E:\\2_ClassFiles\\x2026\\2026Autumn\\Dev\\Run\\lunar_resistive_wave_20261206\\wave_corrected\\LunarUns.exe",
+    "config.yml",
+    "second_order=1",
+    "sw_wave=step",
+    "sw_wave_t0_s=80",
+    "sw_wave_x0=1.25",
+    "sw2_B_nT=0,0,12",
+    "max_Time_s=320",
+    "output_times_s=80,88,110,200,320",
+    "log_every=500",
+    "induction_max_it=1000"
+  ],
+  "before_run": "E:\\2_ClassFiles\\x2026\\2026Autumn\\Dev\\Run\\lunar_face_reconstruction_20261206\\wave_fixed",
+  "exe_sha256": "4e63d120c3e63c20d559839485c79d514d2bdc9aecd4d1d1c49ca3cc9796492a",
+  "before_exe_sha256": "8429ac9630d3613a0a558cbf47fceecaa7f9573c15f9a0dbdb2ed497a2045602",
+  "geometry_sha256": "e3418adab2ce6a7c8fab37bf37d9d8f111e7a6e32fa3b434a205b69b41694db7",
+  "config_hashes": {
+    "physics.txt": "66d1871371da731d5705ab4c37efe523ce2605005f99c7a554252125acef748f",
+    "numerics.txt": "fda29ff26163099d4ec718e4513c41cf24b04501869fdfbf121f1e2332e9657f",
+    "run.txt": "8a5f6b69bdfb446992e7aea0d2f49b95646a39132f24e87f208149d265c5f62c"
+  },
+  "reference_pdf_sha256": "a0fcec7ceacd6ead3287eac55dd5e079944eef6f048ed4e90194c068aff13308",
+  "figure_time_shift_s": -20,
+  "note": "Same 8856-cell mesh and input parameters as the previous face/Hall reconstruction run; changed lunar resistive operator only. Raw data outside Git."
+}

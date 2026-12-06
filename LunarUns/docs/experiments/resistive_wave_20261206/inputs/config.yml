@@ -1,0 +1,6 @@
+task: run
+geometry_dir: E:/2_ClassFiles/x2026/2026Autumn/Dev/Run/lunar_reproduction_20261206/baseline/01_Meshgen/geometry
+output_dir: DATA
+init_fields: ""
+nproc: 6
+settings: [physics.txt, numerics.txt, run.txt]

@@ -1,0 +1,5 @@
+task: generate
+output_dir: geometry
+nproc: 6
+write_vtk: true
+settings: [mesh.txt, partition.txt]

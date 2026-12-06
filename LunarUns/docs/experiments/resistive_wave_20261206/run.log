@@ -1,0 +1,67 @@
+[Lunar] upstream plane wave: step, starts at t0=18.42 (80 s) on the plane x.u_hat=-1.25 (x0=1.25), phase speed 1; S1: rho=1 p=0.007794 B=(0 0 2) -> S2: rho=1 p=0.007794 B=(0 0 12)
+[Lunar] solar wind (nondim): rho=1 p=0.007794 u=(-1 0 0) B_imf=(0 0 2); L/U=4.343 s
+[Lunar] sound 0.114  Alfven 0.04894  (M_s=8.77  M_A=20.43)  inver_MA2=0.0005988 hall_coef=0.00143 pressure_coef=2.387  rho_floor=0.001
+[Lunar] interior: resistive, 8682 resistive edges, eta_nd in [2.58e-06, 1e+03], cap 1e+03 (= sigma 1.15e-09 S/m), surface absorbing
+         r=0.00  sigma=5.1287e-01 S/m  eta_nd=2.2327e-06
+         r=0.02  sigma=5.1287e-01 S/m  eta_nd=2.2327e-06
+         r=0.30  sigma=8.4647e-02 S/m  eta_nd=1.3527e-05
+         r=0.60  sigma=4.2780e-03 S/m  eta_nd=2.6766e-04
+         r=0.80  sigma=7.9516e-05 S/m  eta_nd=1.4400e-02
+         r=0.84  sigma=3.1675e-07 S/m  eta_nd=3.6150e+00
+         r=0.85  sigma=7.9577e-08 S/m  eta_nd=1.4389e+01
+         r=0.90  sigma=4.6420e-08 S/m  eta_nd=2.4667e+01
+         r=0.97  sigma=0.0000e+00 S/m  eta_nd=1.0000e+03
+         r=1.00  sigma=0.0000e+00 S/m  eta_nd=1.0000e+03
+step       0  t=0.000000e+00 (0.00 s)  dt=0.000e+00  divB=0.00e+00  rho=[1.000e+00, 1.000e+00]  min(p)=7.794e-03  |u|max=1.000e+00  |B|max=2.000e+00  mass=1.00999522e+03  floored=0  gmres_it=0.0 gmres_res=0.0e+00
+step     500  t=5.347087e+00 (23.23 s)  dt=1.070e-02  divB=1.16e-15  rho=[5.586e-03, 1.001e+00]  min(p)=1.000e-10  |u|max=1.086e+00  |B|max=3.399e+00  mass=9.93395479e+02  floored=0  gmres_it=25.5 gmres_res=1.0e-04
+step    1000  t=1.069492e+01 (46.45 s)  dt=1.070e-02  divB=1.25e-15  rho=[5.584e-03, 1.001e+00]  min(p)=1.000e-10  |u|max=1.086e+00  |B|max=3.399e+00  mass=9.83410590e+02  floored=0  gmres_it=3.6 gmres_res=1.0e-04
+step    1500  t=1.604293e+01 (69.68 s)  dt=1.070e-02  divB=1.58e-15  rho=[5.589e-03, 1.001e+00]  min(p)=1.000e-10  |u|max=1.085e+00  |B|max=8.955e+00  mass=9.83026239e+02  floored=0  gmres_it=2.7 gmres_res=1.0e-04
+step    1725  t=1.841833e+01 (80.00 s)  dt=3.458e-03  divB=1.58e-15  rho=[5.362e-03, 1.186e+00]  min(p)=1.000e-10  |u|max=1.106e+00  |B|max=1.232e+01  mass=9.82986681e+02  floored=0  gmres_it=25.0 gmres_res=1.0e-04
+wrote DATA/fields_t00080.000s.unsb (t = 1.841833e+01)
+step    2000  t=2.022738e+01 (87.86 s)  dt=3.825e-03  divB=1.26e-15  rho=[1.540e-03, 1.188e+00]  min(p)=1.000e-10  |u|max=1.521e+00  |B|max=1.438e+01  mass=9.83135476e+02  floored=0  gmres_it=44.2 gmres_res=1.0e-04
+step    2009  t=2.026016e+01 (88.00 s)  dt=2.626e-03  divB=1.19e-15  rho=[1.472e-03, 1.186e+00]  min(p)=1.000e-10  |u|max=1.521e+00  |B|max=1.444e+01  mass=9.83147567e+02  floored=0  gmres_it=25.3 gmres_res=8.9e-05
+wrote DATA/fields_t00088.000s.unsb (t = 2.026016e+01)
+step    2500  t=2.163520e+01 (93.97 s)  dt=2.514e-03  divB=2.26e-15  rho=[1.000e-03, 1.172e+00]  min(p)=1.000e-10  |u|max=1.466e+00  |B|max=1.617e+01  mass=9.83616872e+02  floored=776  gmres_it=15.8 gmres_res=1.0e-04
+step    3000  t=2.284228e+01 (99.22 s)  dt=2.430e-03  divB=2.73e-15  rho=[1.175e-03, 1.234e+00]  min(p)=1.000e-10  |u|max=1.370e+00  |B|max=1.658e+01  mass=9.84507780e+02  floored=430  gmres_it=10.7 gmres_res=1.0e-04
+step    3500  t=2.412766e+01 (104.80 s)  dt=2.667e-03  divB=3.52e-15  rho=[1.688e-03, 1.249e+00]  min(p)=1.000e-10  |u|max=1.310e+00  |B|max=1.656e+01  mass=9.86474336e+02  floored=0  gmres_it=8.5 gmres_res=1.0e-04
+step    3941  t=2.532520e+01 (110.00 s)  dt=1.931e-03  divB=3.82e-15  rho=[1.983e-03, 1.246e+00]  min(p)=1.000e-10  |u|max=1.291e+00  |B|max=1.641e+01  mass=9.84510572e+02  floored=0  gmres_it=6.4 gmres_res=1.0e-04
+wrote DATA/fields_t00110.000s.unsb (t = 2.532520e+01)
+step    4000  t=2.548914e+01 (110.71 s)  dt=2.783e-03  divB=3.82e-15  rho=[2.012e-03, 1.245e+00]  min(p)=1.000e-10  |u|max=1.288e+00  |B|max=1.639e+01  mass=9.83608996e+02  floored=0  gmres_it=5.2 gmres_res=1.0e-04
+step    4500  t=2.690015e+01 (116.84 s)  dt=2.868e-03  divB=4.77e-15  rho=[2.224e-03, 1.235e+00]  min(p)=1.000e-10  |u|max=1.272e+00  |B|max=1.620e+01  mass=9.68396770e+02  floored=0  gmres_it=4.3 gmres_res=1.0e-04
+step    5000  t=2.834712e+01 (123.13 s)  dt=2.907e-03  divB=4.37e-15  rho=[2.316e-03, 1.225e+00]  min(p)=1.000e-10  |u|max=1.264e+00  |B|max=1.603e+01  mass=9.52187612e+02  floored=0  gmres_it=3.9 gmres_res=1.0e-04
+step    5500  t=2.981263e+01 (129.49 s)  dt=2.972e-03  divB=5.30e-15  rho=[2.437e-03, 1.216e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.588e+01  mass=9.53230485e+02  floored=0  gmres_it=3.8 gmres_res=1.0e-04
+step    6000  t=3.130124e+01 (135.96 s)  dt=2.983e-03  divB=5.54e-15  rho=[2.458e-03, 1.208e+00]  min(p)=1.000e-10  |u|max=1.265e+00  |B|max=1.574e+01  mass=9.62397551e+02  floored=0  gmres_it=3.4 gmres_res=1.0e-04
+step    6500  t=3.279495e+01 (142.44 s)  dt=2.991e-03  divB=6.38e-15  rho=[2.471e-03, 1.201e+00]  min(p)=1.000e-10  |u|max=1.265e+00  |B|max=1.562e+01  mass=9.70219187e+02  floored=0  gmres_it=2.6 gmres_res=1.0e-04
+step    7000  t=3.429213e+01 (148.95 s)  dt=2.997e-03  divB=6.91e-15  rho=[2.480e-03, 1.195e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.552e+01  mass=9.75410166e+02  floored=0  gmres_it=2.4 gmres_res=1.0e-04
+step    7500  t=3.579226e+01 (155.46 s)  dt=3.005e-03  divB=6.98e-15  rho=[2.493e-03, 1.190e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.542e+01  mass=9.78675289e+02  floored=0  gmres_it=2.2 gmres_res=1.0e-04
+step    8000  t=3.729712e+01 (162.00 s)  dt=3.014e-03  divB=6.94e-15  rho=[2.508e-03, 1.185e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.533e+01  mass=9.80668935e+02  floored=0  gmres_it=2.1 gmres_res=1.0e-04
+step    8500  t=3.880642e+01 (168.56 s)  dt=3.023e-03  divB=7.57e-15  rho=[2.521e-03, 1.180e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.525e+01  mass=9.81827728e+02  floored=0  gmres_it=2.0 gmres_res=1.0e-04
+step    9000  t=4.031957e+01 (175.13 s)  dt=3.030e-03  divB=7.39e-15  rho=[2.533e-03, 1.176e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.518e+01  mass=9.82447841e+02  floored=0  gmres_it=2.0 gmres_res=1.0e-04
+step    9500  t=4.183631e+01 (181.72 s)  dt=3.037e-03  divB=7.62e-15  rho=[2.544e-03, 1.172e+00]  min(p)=1.000e-10  |u|max=1.267e+00  |B|max=1.511e+01  mass=9.82758001e+02  floored=0  gmres_it=1.9 gmres_res=1.0e-04
+step   10000  t=4.335650e+01 (188.32 s)  dt=3.044e-03  divB=8.28e-15  rho=[2.556e-03, 1.168e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.505e+01  mass=9.82906594e+02  floored=0  gmres_it=1.9 gmres_res=1.0e-04
+step   10500  t=4.487981e+01 (194.94 s)  dt=3.049e-03  divB=8.63e-15  rho=[2.564e-03, 1.165e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.499e+01  mass=9.82976882e+02  floored=0  gmres_it=1.8 gmres_res=1.0e-04
+step   10883  t=4.604582e+01 (200.00 s)  dt=4.293e-04  divB=8.83e-15  rho=[2.571e-03, 1.163e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.495e+01  mass=9.83003653e+02  floored=0  gmres_it=1.7 gmres_res=1.0e-04
+wrote DATA/fields_t00200.000s.unsb (t = 4.604582e+01)
+step   11000  t=4.640313e+01 (201.55 s)  dt=3.055e-03  divB=8.91e-15  rho=[2.573e-03, 1.162e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.494e+01  mass=9.83008978e+02  floored=0  gmres_it=1.7 gmres_res=1.0e-04
+step   11500  t=4.793184e+01 (208.19 s)  dt=3.060e-03  divB=1.01e-14  rho=[2.581e-03, 1.159e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.489e+01  mass=9.83022235e+02  floored=0  gmres_it=1.7 gmres_res=1.0e-04
+step   12000  t=4.946320e+01 (214.84 s)  dt=3.065e-03  divB=1.01e-14  rho=[2.590e-03, 1.156e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.484e+01  mass=9.83026313e+02  floored=0  gmres_it=1.6 gmres_res=1.0e-04
+step   12500  t=5.099715e+01 (221.51 s)  dt=3.071e-03  divB=1.06e-14  rho=[2.598e-03, 1.153e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.479e+01  mass=9.83026130e+02  floored=0  gmres_it=1.6 gmres_res=1.0e-04
+step   13000  t=5.253371e+01 (228.18 s)  dt=3.076e-03  divB=1.02e-14  rho=[2.606e-03, 1.151e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.475e+01  mass=9.83024112e+02  floored=0  gmres_it=1.5 gmres_res=1.0e-04
+step   13500  t=5.407257e+01 (234.86 s)  dt=3.080e-03  divB=9.54e-15  rho=[2.613e-03, 1.148e+00]  min(p)=1.000e-10  |u|max=1.266e+00  |B|max=1.470e+01  mass=9.83021422e+02  floored=0  gmres_it=1.5 gmres_res=1.0e-04
+step   14000  t=5.561344e+01 (241.56 s)  dt=3.083e-03  divB=9.90e-15  rho=[2.618e-03, 1.146e+00]  min(p)=1.000e-10  |u|max=1.265e+00  |B|max=1.466e+01  mass=9.83018622e+02  floored=0  gmres_it=1.4 gmres_res=1.0e-04
+step   14500  t=5.715565e+01 (248.26 s)  dt=3.087e-03  divB=9.99e-15  rho=[2.623e-03, 1.144e+00]  min(p)=1.000e-10  |u|max=1.265e+00  |B|max=1.463e+01  mass=9.83015923e+02  floored=0  gmres_it=1.4 gmres_res=1.0e-04
+step   15000  t=5.870142e+01 (254.97 s)  dt=3.096e-03  divB=9.99e-15  rho=[2.637e-03, 1.142e+00]  min(p)=1.000e-10  |u|max=1.263e+00  |B|max=1.459e+01  mass=9.83013333e+02  floored=0  gmres_it=1.5 gmres_res=1.0e-04
+step   15500  t=6.024987e+01 (261.70 s)  dt=3.098e-03  divB=9.85e-15  rho=[2.640e-03, 1.140e+00]  min(p)=1.000e-10  |u|max=1.264e+00  |B|max=1.455e+01  mass=9.83010866e+02  floored=0  gmres_it=1.3 gmres_res=1.0e-04
+step   16000  t=6.179923e+01 (268.42 s)  dt=3.100e-03  divB=1.03e-14  rho=[2.642e-03, 1.138e+00]  min(p)=1.000e-10  |u|max=1.263e+00  |B|max=1.452e+01  mass=9.83008541e+02  floored=0  gmres_it=1.3 gmres_res=1.0e-04
+step   16500  t=6.334945e+01 (275.16 s)  dt=3.101e-03  divB=1.09e-14  rho=[2.644e-03, 1.136e+00]  min(p)=1.000e-10  |u|max=1.263e+00  |B|max=1.449e+01  mass=9.83006341e+02  floored=0  gmres_it=1.2 gmres_res=1.0e-04
+step   17000  t=6.490046e+01 (281.90 s)  dt=3.103e-03  divB=1.22e-14  rho=[2.645e-03, 1.134e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.446e+01  mass=9.83004238e+02  floored=0  gmres_it=1.2 gmres_res=1.0e-04
+step   17500  t=6.645224e+01 (288.64 s)  dt=3.104e-03  divB=1.33e-14  rho=[2.647e-03, 1.133e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.443e+01  mass=9.83002325e+02  floored=0  gmres_it=1.2 gmres_res=1.0e-04
+step   18000  t=6.800484e+01 (295.38 s)  dt=3.106e-03  divB=1.50e-14  rho=[2.649e-03, 1.131e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.440e+01  mass=9.83000569e+02  floored=0  gmres_it=1.2 gmres_res=1.0e-04
+step   18500  t=6.955842e+01 (302.13 s)  dt=3.108e-03  divB=1.66e-14  rho=[2.652e-03, 1.130e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.437e+01  mass=9.82998902e+02  floored=0  gmres_it=1.1 gmres_res=1.0e-04
+step   19000  t=7.111295e+01 (308.88 s)  dt=3.110e-03  divB=1.96e-14  rho=[2.654e-03, 1.128e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.434e+01  mass=9.82997307e+02  floored=0  gmres_it=1.1 gmres_res=1.0e-04
+step   19500  t=7.266843e+01 (315.64 s)  dt=3.112e-03  divB=2.14e-14  rho=[2.657e-03, 1.127e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.432e+01  mass=9.82995761e+02  floored=0  gmres_it=1.1 gmres_res=1.0e-04
+step   19823  t=7.367330e+01 (320.00 s)  dt=2.617e-03  divB=2.40e-14  rho=[2.659e-03, 1.126e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.430e+01  mass=9.82994770e+02  floored=0  gmres_it=1.1 gmres_res=1.0e-04
+wrote DATA/fields_t00320.000s.unsb (t = 7.367330e+01)
+step   19823  t=7.367330e+01 (320.00 s)  dt=2.617e-03  divB=2.40e-14  rho=[2.659e-03, 1.126e+00]  min(p)=1.000e-10  |u|max=1.262e+00  |B|max=1.430e+01  mass=9.82994770e+02  floored=0  gmres_it=0.0 gmres_res=0.0e+00
+wrote DATA/fields_final.unsb (t = 7.367330e+01)
+LunarUns finished normally (19823 steps, t = 7.367330e+01)

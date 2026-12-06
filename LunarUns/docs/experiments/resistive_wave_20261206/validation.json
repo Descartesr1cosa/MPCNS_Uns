@@ -1,0 +1,47 @@
+{
+  "snapshots": [
+    {
+      "time_s": 80,
+      "figure_time_s": 60,
+      "relative_divB": 1.5431558628396699e-15,
+      "min_density": 0.005362028254063897,
+      "min_raw_pressure": 9.999999987736833e-11,
+      "max_B_nT": 12.319861888578762
+    },
+    {
+      "time_s": 88,
+      "figure_time_s": 68,
+      "relative_divB": 1.1777095171489688e-15,
+      "min_density": 0.0014715128864125915,
+      "min_raw_pressure": 9.999999987736833e-11,
+      "max_B_nT": 15.540037756258592
+    },
+    {
+      "time_s": 110,
+      "figure_time_s": 90,
+      "relative_divB": 3.795809297829713e-15,
+      "min_density": 0.001982747380177318,
+      "min_raw_pressure": 1.0000000045563841e-10,
+      "max_B_nT": 17.896469274195915
+    },
+    {
+      "time_s": 200,
+      "figure_time_s": 180,
+      "relative_divB": 8.794834758434143e-15,
+      "min_density": 0.0025706161993269954,
+      "min_raw_pressure": 1.0000000045563841e-10,
+      "max_B_nT": 16.273699648870434
+    },
+    {
+      "time_s": 320,
+      "figure_time_s": 300,
+      "relative_divB": 2.401485471859008e-14,
+      "min_density": 0.0026587820341907567,
+      "min_raw_pressure": 1.0000000045563841e-10,
+      "max_B_nT": 15.426825051153173
+    }
+  ],
+  "max_reported_residual": 0.0001,
+  "finite_fields": true,
+  "positive_raw_pressure": true
+}
