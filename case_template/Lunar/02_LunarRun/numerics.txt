@@ -10,7 +10,7 @@ double p_floor            1e-10        // pressure floor (nondimensional; solar 
 
 //--- semi-implicit induction: Hall + interior resistivity, E is the unknown (GMRES, warm-started)
 double induction_rtol     1e-4
-int    induction_max_it   100
+int    induction_max_it   1000         // startup on a coarse 6-rank mesh can exhaust 100 iterations before reaching rtol
 int    induction_restart  20
 bool   induction_ilu      1            // block-Jacobi ILU(0) preconditioner of the resistive part (the stiff insulating layer)
 double induction_ilu_shift 0.3

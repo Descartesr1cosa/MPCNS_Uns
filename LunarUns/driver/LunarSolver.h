@@ -9,7 +9,8 @@
 //   induction  Phi (induced face flux), B_add = uniform IMF;  E = ideal UCT + ambipolar (explicit) and, implicit in Phi^{n+1} (GMRES, E unknown):
 //              Hall (fluid, radial taper r_min..r_max) + interior resistivity eta(r) from the conductivity table (all edges touching a solid cell).
 //              The surface edges carry E = eta J (their explicit value is 0, the resistive layer decides it); B -= dt d1(E) only, div B at round-off
-//   outer      farfield: inflow = solar wind, E = -u x B_imf;  outflow = zero gradient
+//   outer      farfield: inflow = solar wind, E = -u x B_imf;  outflow = zero gradient.  The inflow state may vary in time as a plane wave
+//              carried by the flow (physics/UpstreamWave: step / ramp / smooth / sine / table), applied to the inflow ghost state and inflow-edge EMF
 //   time       forward Euler fluid + semi-implicit induction (time_order = 1), CFL on the fast magnetosonic speed
 #include <mpi.h>
 
@@ -24,6 +25,7 @@
 #include "induction/IdealEMF.h"
 #include "induction/ImplicitInduction.h"
 #include "physics/Conductivity.h"
+#include "physics/UpstreamWave.h"
 #include "uns/comm/Exchanger.h"
 #include "uns/core/Params.h"
 #include "uns/geometry/Geometry.h"
@@ -44,6 +46,9 @@ struct LunarParams
     bool resistive = true;          // resistive interior; 0 = perfectly conducting Moon (surface E = 0)
     bool absorbing = true;          // absorbing surface; 0 = slip wall
     ConductivityProfile sigma;
+    UpstreamWave wave;              // time-dependent solar wind as a plane wave (sw_wave = none: steady)
+    double time_unit_s = 4.3435;    // L_ref / U_ref
+    std::vector<double> output_times; // nondimensional times with a ParaView dump + fields file (output_times_s)
     static LunarParams from_params(const uns::Params &p);
 };
 
@@ -63,6 +68,7 @@ public:
     Diag diagnostics();             // collective
     void write_vtk();               // collective
     void write_global_fields(const std::string &path); // collective (rank 0 writes)
+    const UpstreamWave &wave() const { return prm_.wave; }
 
     const std::vector<double> &U() const { return U_; }
     std::vector<double> &U_mutable() { return U_; }
@@ -103,7 +109,7 @@ private:
     std::vector<double> eta_edge_;  // nondimensional diffusivity per local edge (0 = no resistive coupling)
     std::vector<std::int64_t> nptr_; // node -> fluid cells (nodal pressure of the ambipolar EMF)
     std::vector<uns::Id> ncell_;
-    double time_ = 0;
+    double time_ = 0, t_bc_ = 0;     // t_bc_: time of the boundary data used by the current stage
     long nstep_ = 0, gmres_total_ = 0, gmres_last_ = 0, step_last_ = 0, floors_last_ = 0;
     double gmres_res_max_ = 0;
     bool initialized_ = false;

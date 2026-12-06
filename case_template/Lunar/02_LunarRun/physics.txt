@@ -23,6 +23,21 @@ double sw_T_K             150000.0       // T   [K]
 string sw_u_kms           -400.0 0.0 0.0 // u   [km/s]   (sun at +x)
 string sw_B_nT            0.0 0.0 2.0    // IMF [nT]     (background field; the induced field starts at 0)
 
+//--- time-dependent solar wind: a PLANE WAVE carried by the flow (phase tau = t - t0 - distance downstream of the plane x = x0 / |u|).
+//    Imposed on the inflow boundary only (ghost state + E = -u x B); u stays constant.  S1 = sw_* above, S2 = sw2_* (unset n / T: unchanged).
+//      step   Heaviside: S1 -> S2 at tau = 0            ramp / smooth: linear / cosine S1 -> S2 over sw_wave_duration_s
+//      sine   S1 + (S2 - S1) sin(2 pi tau / period)     table: file sw_wave_table, lines "tau_s n_cc T_K Bx_nT By_nT Bz_nT" (piecewise linear)
+//    Example (reference figure: 2 -> 12 nT one minute in):  sw_wave step, sw_wave_t0_s 60, sw2_B_nT 0 0 12;  output times: run.txt
+string sw_wave            none           // none | step | ramp | smooth | sine | table
+double sw_wave_t0_s       60.0           // time [s] at which the change reaches the plane x = sw_wave_x0
+string sw_wave_x0         auto           // auto = most upstream point of the domain (the upstream boundary), or a number [R_L]
+double sw_wave_duration_s 10.0           // ramp / smooth
+double sw_wave_period_s   60.0           // sine
+string sw2_B_nT           0.0 0.0 12.0   // IMF after the change [nT]
+// double sw2_n_cc        5.0            // density after the change [cm^-3]
+// double sw2_T_K         150000.0       // temperature after the change [K]
+// string sw_wave_table   wave.txt
+
 //--- lunar interior: electrical conductivity sigma(r) [S/m] at the radii r [R_L] (ascending)
 //    r <= 0.02: sigma(0.02);  segments up to lunar_sigma_log_r_max: linear in log(sigma);  above: linear in sigma (0.85 -> 0.97);  r >= 0.97: 0
 //    The 0.97 entry of the source table is "inf" resistivity = insulating crust, written here as sigma = 0.

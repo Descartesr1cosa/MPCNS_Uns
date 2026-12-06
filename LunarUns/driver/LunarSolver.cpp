@@ -66,6 +66,13 @@ LunarParams LunarParams::from_params(const Params &pin)
     c.u_inf = (1e3 / m.U) * m.sw_u_kms;
     c.B_imf = (1e-9 / m.B) * m.sw_B_nT;
     c.rho_floor = m.rho_floor_frac * rho;
+    // time-dependent upstream solar wind (plane wave), output times, end time in seconds
+    m.time_unit_s = m.L / m.U;
+    const double n_per_rho = m.n * 1e-6 * sc.M_ref / sc.M_H, p_per_rho_T = sc.state_coeff_H / m.T;
+    m.wave = UpstreamWave::from_params(p, UpstreamState{c.fsH.rho, c.fsH.p, c.B_imf}, c.u_inf, m.time_unit_s, n_per_rho, p_per_rho_T, 1e-9 / m.B);
+    for (double ts : p.get_doubles("output_times_s")) m.output_times.push_back(ts / m.time_unit_s);
+    std::sort(m.output_times.begin(), m.output_times.end());
+    if (p.has("max_Time_s")) c.t_end = p.get_double("max_Time_s", 0) / m.time_unit_s;
     c.fsNa = {c.rho_floor, c.p_floor}; // unused (single fluid)
     // one fluid, no Mercury sources / window, the resistive profile is handed to ImplicitInduction edge by edge
     c.time_order = 1;
@@ -89,6 +96,7 @@ LunarSolver::LunarSolver(MPI_Comm comm, const LocalMesh &lm, const LunarParams &
     // fluid/solid interface = lunar surface: absorbing (LunarZ3 BC_UH_Absorbing_).  n = outward normal of the fluid cell, i.e. into the Moon.
     ghost_ = [this](Id f, int s, const Prim &in, const Vec3 &n) -> Prim {
         const FaceKind k = bc_.face_kind[f];
+        if (k == FaceKind::Inflow) return prm_.wave.active() ? prm_.wave.prim(geo_.face_center[f], t_bc_) : fs_; // solar wind (plane wave)
         if (k != FaceKind::Wall || !prm_.absorbing) return ghost_state(k, s, in, n, fs_);
         const double un = in.u * n.x + in.v * n.y + in.w * n.z;
         if (un >= 0) return in; // moving into the surface: zero gradient, the plasma is absorbed
@@ -177,9 +185,18 @@ void LunarSolver::initialize()
     J_.assign(3 * nc, 0.0);
     ne_eff_.assign(nc, 0.0);
     dpe_.assign(3 * nc, 0.0);
+    if (prm_.wave.active() && prm_.wave.auto_reference()) // reference plane = most upstream point of the domain
+    {
+        const Vec3 uh = (1.0 / norm(cfg_.u_inf)) * cfg_.u_inf;
+        double smin = 1e300;
+        for (Id v = 0; v < cx.n_nodes(); ++v) smin = std::min(smin, dot(lm_.mesh.x[v], uh));
+        ex_.allreduce(&smin, 1, MPI_MIN);
+        prm_.wave.set_reference(smin);
+    }
     if (rank_ == 0)
     {
         const Scales &sc = cfg_.sc;
+        if (prm_.wave.active()) std::printf("[Lunar] upstream plane wave: %s\n", prm_.wave.describe().c_str());
         std::printf("[Lunar] solar wind (nondim): rho=%.4g p=%.4g u=(%.4g %.4g %.4g) B_imf=(%.4g %.4g %.4g); L/U=%.4g s\n", fs_.rho, fs_.p, fs_.u, fs_.v, fs_.w,
                     cfg_.B_imf.x, cfg_.B_imf.y, cfg_.B_imf.z, prm_.L / prm_.U);
         const double cs = std::sqrt(sc.gamma * fs_.p / fs_.rho), va = std::sqrt(sc.inver_MA2 * dot(cfg_.B_imf, cfg_.B_imf) / fs_.rho), um = norm(cfg_.u_inf);
@@ -332,7 +349,9 @@ void LunarSolver::explicit_emf_(std::vector<double> &E)
     for (Id e = 0; e < cx.ent[1].n_owned; ++e)
     {
         if (bc_.edge_mode[e] == 1) E[e] = 0.0;                                // lunar surface: decided by the resistive layer (implicit eta J)
-        else if (bc_.edge_mode[e] == 2) E[e] = dot(E_inf, geo_.edge_vec[e]);  // solar-wind convective field
+        else if (bc_.edge_mode[e] == 2)                                       // solar-wind convective field (plane wave: B at the edge midpoint)
+            E[e] = prm_.wave.active() ? dot(-1.0 * cross(cfg_.u_inf, prm_.wave.state(geo_.edge_mid[e], t_bc_).B), geo_.edge_vec[e])
+                                      : dot(E_inf, geo_.edge_vec[e]);
     }
     emf_asm_.finish(E.data());
 }
@@ -378,6 +397,7 @@ double LunarSolver::step(double dt_max)
     ex_.allreduce(&dt, 1, MPI_MIN);
     dt = std::min(dt, dt_max);
     if (!std::isfinite(dt) || dt <= 0) throw std::runtime_error("LunarSolver: invalid time step");
+    t_bc_ = time_; // forward Euler: boundary data at t^n
     fluid_rhs_();
     // explicit sources (owned fluid cells): Lorentz force w inver_MA2 J x B, ambipolar - w grad p_e; work with the mid-point velocity
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)
@@ -452,8 +472,8 @@ LunarSolver::Diag LunarSolver::diagnostics()
 void LunarSolver::log_(const Diag &d) const
 {
     if (rank_ != 0) return;
-    std::printf("step %7ld  t=%.6e  dt=%.3e  divB=%.2e  rho=[%.3e, %.3e]  min(p)=%.3e  |u|max=%.3e  |B|max=%.3e  mass=%.8e  floored=%ld  gmres_it=%.1f gmres_res=%.1e\n",
-                d.step, d.time, d.dt, d.div_b, d.rho_min, d.rho_max, d.p_min, d.u_max, d.b_max, d.mass, d.n_floor, d.gmres_it, d.gmres_res);
+    std::printf("step %7ld  t=%.6e (%.2f s)  dt=%.3e  divB=%.2e  rho=[%.3e, %.3e]  min(p)=%.3e  |u|max=%.3e  |B|max=%.3e  mass=%.8e  floored=%ld  gmres_it=%.1f gmres_res=%.1e\n",
+                d.step, d.time, d.time * prm_.time_unit_s, d.dt, d.div_b, d.rho_min, d.rho_max, d.p_min, d.u_max, d.b_max, d.mass, d.n_floor, d.gmres_it, d.gmres_res);
     std::fflush(stdout);
 }
 
@@ -464,9 +484,22 @@ void LunarSolver::run()
     log_(diagnostics());
     if (cfg_.write_vtk) write_vtk();
     double dt = 0;
+    std::size_t next_out = 0; // output_times: the step is shortened to land on them
+    while (next_out < prm_.output_times.size() && prm_.output_times[next_out] <= time_ * (1.0 + 1e-12)) ++next_out;
     while (time_ < cfg_.t_end * (1.0 - 1e-12) && nstep_ < cfg_.max_steps)
     {
-        dt = step(cfg_.t_end - time_);
+        double lim = cfg_.t_end - time_;
+        if (next_out < prm_.output_times.size()) lim = std::min(lim, prm_.output_times[next_out] - time_);
+        dt = step(lim);
+        if (next_out < prm_.output_times.size() && time_ >= prm_.output_times[next_out] * (1.0 - 1e-12))
+        {
+            Diag d = diagnostics(); d.dt = dt; log_(d);
+            if (cfg_.write_vtk) write_vtk();
+            char fn[64];
+            std::snprintf(fn, sizeof fn, "/fields_t%09.3fs.unsb", time_ * prm_.time_unit_s);
+            write_global_fields(cfg_.output_dir + fn);
+            ++next_out;
+        }
         if (cfg_.log_every > 0 && nstep_ % cfg_.log_every == 0) { Diag d = diagnostics(); d.dt = dt; log_(d); }
         if (cfg_.output_every > 0 && nstep_ % cfg_.output_every == 0 && nstep_ >= cfg_.output_start && cfg_.write_vtk) write_vtk();
         if (cfg_.restart_every > 0 && nstep_ % cfg_.restart_every == 0) write_global_fields(cfg_.output_dir + "/fields_final.unsb");
@@ -485,7 +518,9 @@ void LunarSolver::write_vtk()
     const CellComplex &cx = lm_.mesh.cx;
     const Id n = cx.ent[3].n_owned;
     std::vector<io::VtkField> f = {{"rho", 1, {}},       {"p", 1, {}}, {"T_K", 1, {}}, {"u", 3, {}}, {"B_induced", 3, {}}, {"B_total", 3, {}},
-                                   {"J", 3, {}},         {"material", 1, {}}, {"sigma_S_m", 1, {}}, {"eta_nd", 1, {}}};
+                                   {"J", 3, {}},         {"material", 1, {}}, {"sigma_S_m", 1, {}}, {"eta_nd", 1, {}},
+                                   {"n_cc", 1, {}},      {"u_kms", 3, {}},     {"B_nT", 3, {}},       {"J_nA_m2", 3, {}}};
+    const double n_cc = prm_.n * 1e-6 * cfg_.sc.M_ref / cfg_.sc.M_H, u_kms = prm_.U * 1e-3, b_nT = prm_.B * 1e9, j_nA = prm_.B / (prm_.mu0 * prm_.L) * 1e9;
     for (Id c = 0; c < n; ++c)
     {
         const std::size_t i = S(c);
@@ -504,6 +539,13 @@ void LunarSolver::write_vtk()
         f[7].values.push_back(cx.cell_material[c]);
         f[8].values.push_back(solid ? prm_.sigma.sigma_at(r) : 0.0);
         f[9].values.push_back(solid ? prm_.sigma.eta_nd(r) : 0.0);
+        f[10].values.push_back(solid ? 0.0 : W_[5 * i] * n_cc);
+        for (int a = 0; a < 3; ++a)
+        {
+            f[11].values.push_back(W_[5 * i + 1 + a] * u_kms);
+            f[12].values.push_back(Btot_[3 * i + a] * b_nT);
+            f[13].values.push_back(J_[3 * i + a] * j_nA);
+        }
     }
     char base[64];
     std::snprintf(base, sizeof base, "sol_%07ld", nstep_);

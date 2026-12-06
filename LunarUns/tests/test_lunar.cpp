@@ -6,10 +6,16 @@
 //     The edge form has the natural condition 'tangential B = 0' on the boundary of the solid; this mode satisfies it (in the Moon the
 //     solid is enclosed by fluid cells, so no such boundary exists - one reason for the core cube instead of an inner hole).
 //  E  short Moon run on the ball mesh: div B at round-off, rho > 0, mass lost through the absorbing dayside surface
+//  F  upstream plane wave (step): with the Lorentz force off, B_z 2 -> 12 nT and a pressure-balanced density step 5 -> 10 cm^-3 are carried
+//     passively; after t the front sits at x0 - |u| t (half-way crossing), the states away from the front converge with h, div B at round-off
+//  G  wave forms of the upstream plane wave (ramp, smooth, sine, table) and the phase (plane x0, convection with |u|)
 #include <mpi.h>
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <string>
+#include <vector>
 
 #include "TestUtil.h"
 #include "diagnostics/DivB.h"
@@ -181,6 +187,97 @@ void test_moon(MPI_Comm comm, int rank, int np)
     CHECK(d.rho_min > 0 && std::isfinite(d.mass) && d.u_max < 3.0);
     CHECK(d.mass < d0.mass); // the dayside surface absorbs the solar wind
 }
+
+// ------------------------------------------------------------------------------------------------ F
+double test_plane_wave(MPI_Comm comm, int rank, int np, int nx)
+{
+    BoxSpec bs;
+    bs.nx = nx; bs.ny = bs.nz = 3;
+    bs.lo = {0, -0.3, -0.3}; bs.hi = {4, 0.3, 0.3};
+    LocalMesh lm = local_of(build_mesh(make_box(bs)), np, rank);
+    Params p = base_params();
+    for (const char *a : {"bc_default=farfield", "lorentz_force=0", "is_Hall_Efield=0", "is_Ambipolar_Efield=0", "sw_wave=step", "sw_wave_t0_s=0",
+                          "sw2_B_nT=0,0,12", "sw2_n_cc=10", "sw2_T_K=75000"})
+        p.set_override(a);
+    LunarSolver s(comm, lm, LunarParams::from_params(p));
+    s.initialize();
+    const double T = 2.0;
+    while (s.time() < T * (1 - 1e-12)) s.step(T - s.time());
+    s.prepare();
+    const CellComplex &cx = lm.mesh.cx;
+    const Geometry &g = s.geometry();
+    // half-way crossings along x (cells are columns of 0.1): linear interpolation between the cell centres of the global profile
+    std::vector<double> bz(bs.nx, 0.0), rho(bs.nx, 0.0), cnt(bs.nx, 0.0);
+    double ex[2] = {0, 0};
+    for (Id c = 0; c < cx.ent[3].n_owned; ++c)
+    {
+        const int i = std::min(bs.nx - 1, static_cast<int>(g.cell_center[c].x / (4.0 / bs.nx)));
+        bz[i] += s.B_total_cell()[3 * c + 2]; rho[i] += s.U()[5 * c]; cnt[i] += 1;
+        const double x = g.cell_center[c].x;
+        // relative to the jumps (10 nT, 1 density unit), one lunar radius or more from the front
+        if (x > 3.0) ex[0] = std::max(ex[0], std::max(std::abs(s.B_total_cell()[3 * c + 2] - 12.0) / 10.0, std::abs(s.U()[5 * c] - 2.0)));
+        if (x < 1.0) ex[1] = std::max(ex[1], std::max(std::abs(s.B_total_cell()[3 * c + 2] - 2.0) / 10.0, std::abs(s.U()[5 * c] - 1.0)));
+    }
+    std::vector<double> gb(bs.nx), gr(bs.nx), gc(bs.nx);
+    double gex[2];
+    MPI_Allreduce(bz.data(), gb.data(), bs.nx, MPI_DOUBLE, MPI_SUM, comm);
+    MPI_Allreduce(rho.data(), gr.data(), bs.nx, MPI_DOUBLE, MPI_SUM, comm);
+    MPI_Allreduce(cnt.data(), gc.data(), bs.nx, MPI_DOUBLE, MPI_SUM, comm);
+    MPI_Allreduce(ex, gex, 2, MPI_DOUBLE, MPI_MAX, comm);
+    auto crossing = [&](const std::vector<double> &v, double half) {
+        for (int i = 0; i + 1 < bs.nx; ++i)
+        {
+            const double a = v[i] / gc[i], b = v[i + 1] / gc[i + 1];
+            if ((a - half) * (b - half) <= 0 && a != b) return (4.0 / bs.nx) * (i + 0.5 + (half - a) / (b - a));
+        }
+        return -1.0;
+    };
+    const double xb = crossing(gb, 7.0), xr = crossing(gr, 1.5), xe = 4.0 - T;
+    const double dv = div_b(cx, s.phi().data(), s.phi_add().data()).max_rel;
+    double gdv;
+    MPI_Allreduce(&dv, &gdv, 1, MPI_DOUBLE, MPI_MAX, comm);
+    if (rank == 0)
+        std::printf("[F plane wave, np=%d, h=%.3f] t=%.3f: B_z front at x=%.4f, density front at x=%.4f (exact %.4f); relative error 1 R from the front: upstream %.2e, downstream %.2e; div B %.2e\n",
+                    np, 4.0 / bs.nx, s.time(), xb, xr, xe, gex[0], gex[1], gdv);
+    CHECK(std::abs(xb - xe) < 0.05);
+    CHECK(std::abs(xr - xe) < 0.05);
+    CHECK(gex[0] < 1e-2 && gex[1] < 1e-2); // numerical smearing of the front only (h = 0.1: ~7e-3)
+    CHECK(gdv < 1e-12);
+    return std::max(gex[0], gex[1]);
+}
+
+// ------------------------------------------------------------------------------------------------ G
+void test_wave_forms(int rank)
+{
+    if (rank != 0) return;
+    const double tu = 1.7374e6 / 4.0e5; // seconds per time unit
+    auto make = [&](std::vector<std::string> kv) {
+        Params p = base_params();
+        for (auto &a : kv) p.set_override(a);
+        return LunarParams::from_params(p).wave;
+    };
+    const Vec3 x0(2, 0.3, -0.7), x1(0, 0.3, -0.7); // on the plane x = 2, and 2 R further downstream
+    // ramp from t0 = 10 s over 20 s; the plane x0 = 2; downstream point x = 0 receives it 2 time units later
+    UpstreamWave w = make({"sw_wave=ramp", "sw_wave_t0_s=10", "sw_wave_duration_s=20", "sw_wave_x0=2", "sw2_B_nT=0,0,12", "sw2_n_cc=10"});
+    const double t = (10 + 5) / tu;
+    const double b_mid = w.state(x0, t).B.z, b_down = w.state(x1, t + 2.0).B.z, rho_mid = w.state(x0, t).rho;
+    UpstreamWave ws = make({"sw_wave=smooth", "sw_wave_t0_s=10", "sw_wave_duration_s=20", "sw_wave_x0=2", "sw2_B_nT=0,0,12"});
+    UpstreamWave wn = make({"sw_wave=sine", "sw_wave_t0_s=10", "sw_wave_period_s=40", "sw_wave_x0=2", "sw2_B_nT=0,0,12"});
+    const char *tab = "test_lunar_wave_table.txt";
+    { std::ofstream f(tab); f << "# tau_s n_cc T_K Bx By Bz\n0 5 150000 0 0 2\n10 10 150000 0 0 6\n30 10 150000 3 0 6\n"; }
+    UpstreamWave wt = make({"sw_wave=table", "sw_wave_t0_s=0", "sw_wave_x0=2", std::string("sw_wave_table=") + tab});
+    std::remove(tab);
+    const double bs = ws.state(x0, t).B.z, bn = wn.state(x0, (10 + 10) / tu).B.z, bt = wt.state(x0, 5 / tu).B.z, bt2 = wt.state(x0, 20 / tu).B.x;
+    const double nt = wt.state(x0, 5 / tu).rho, before = w.state(x0, 9.9 / tu).B.z;
+    std::printf("[G wave forms] ramp (a quarter in): B_z %.4f (4.5) rho %.4f (1.25), 2 R downstream 2 units later %.4f; smooth %.4f (%.4f); sine at a quarter period %.4f (12); "
+                "table %.4f (4) rho %.4f (1.5) B_x %.4f (1.5); before t0 %.4f (2)\n", b_mid, rho_mid, b_down, bs, 2 + 10 * 0.5 * (1 - std::cos(3.14159265358979 * 0.25)),
+                bn, bt, nt, bt2, before);
+    CHECK(std::abs(b_mid - 4.5) < 1e-12 && std::abs(rho_mid - 1.25) < 1e-12 && std::abs(b_down - b_mid) < 1e-9);
+    CHECK(std::abs(bs - (2 + 10 * 0.5 * (1 - std::cos(3.14159265358979 * 0.25)))) < 1e-9);
+    CHECK(std::abs(bn - 12.0) < 1e-9);
+    CHECK(std::abs(bt - 4.0) < 1e-9 && std::abs(nt - 1.5) < 1e-9 && std::abs(bt2 - 1.5) < 1e-9);
+    CHECK(std::abs(before - 2.0) < 1e-12);
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -194,6 +291,11 @@ int main(int argc, char **argv)
     test_freestream(MPI_COMM_WORLD, rank, np);
     test_resistive_decay(MPI_COMM_WORLD, rank, np);
     test_moon(MPI_COMM_WORLD, rank, np);
+    test_wave_forms(rank);
+    {
+        const double e1 = test_plane_wave(MPI_COMM_WORLD, rank, np, 40), e2 = test_plane_wave(MPI_COMM_WORLD, rank, np, 80);
+        CHECK(e2 < 0.5 * e1); // the residual is numerical diffusion of the front: it shrinks fast with h
+    }
     int fails = g_failures, all = 0;
     MPI_Allreduce(&fails, &all, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
     if (rank == 0) std::printf("%s\n", all ? "TEST FAILED" : "TEST PASSED");

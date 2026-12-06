@@ -10,7 +10,7 @@
 | 电导率剖面（表格 → σ(r) → η(r)） | `LunarUns/physics/Conductivity.{h,cpp}` |
 | 参数模板 | `case_template/Lunar/`：`01_Meshgen/{config.yml,mesh.txt}`、`02_LunarRun/{config.yml,physics,numerics,run}.txt`、`03_LunarRefine/{config.yml,refine.txt}`、`04_LunarRunFine/{config.yml,run.txt}`，分区用 `case_template/common/partition.txt` |
 | 测试 | `LunarUns/tests/test_lunar.cpp`（`test_lunar_np1/np4`） |
-| 结果速查（无需 ParaView） | `LunarUns/tools/lunar_profile.py <geometry_dir> <fields_final.unsb>`：日-月连线上的 ρ、\|u\|、B，以及月内各半径段的感应场 |
+| 结果速查（无需 ParaView） | `LunarUns/tools/lunar_profile.py <geometry_dir> <fields_final.unsb>`：日-月连线上的 ρ、\|u\|、B，以及月内各半径段的感应场；`lunar_slices.py`：参考图版式的截面图；`induction_1d.py`：一维球对称感应估算 |
 | 共享部分的改动 | `CubedSphereSpec::core_cube`（立方球 + 实心核心立方体，`mpcns_pre` 键 `cs_core_cube`、`cs_core_shape`）；`ImplicitInduction::set_edge_resistivity`（逐边电阻率）。两者默认关闭，水星/火星路径不变 |
 
 运行：`./install.sh <work> Lunar`，然后依次进入 `CASE/01_Meshgen`（`./mpcns_pre`）、`02_LunarRun`（`./LunarUns`）、`03_LunarRefine`（`./mpcns_pre`）、`04_LunarRunFine`（`./LunarUns`）。参数分布见 `case_template/README.md`。
@@ -86,6 +86,40 @@
 - η_cap 是绝缘体的替代；若需要更接近理想绝缘体（例如研究月内感应场的细节），可增大 `lunar_eta_cap`，代价是 GMRES 次数（1e4 时粗网格约 10–15 次/步）。
 - 内部只有电阻扩散，没有月球内禀磁场或剩磁（`num_of_dipole 0`，与参考设置相同）；来流是稳态的，所以良导体核心（r<0.4，η~1e-6）内的场保持初始的 IMF。
 
+## 随时间变化的来流（平面波，2026-11-19）
+用于参考算例"IMF 在 1 min 时由 2 nT 突变为 12 nT"这一类计算。实现：`LunarUns/physics/UpstreamWave.{h,cpp}`。
+
+- **相位**：`τ(x,t) = t − t0 − d(x)/|u|`，`d(x) = (x − x_ref)·û` 是到参考平面（法向 = 太阳风速度方向，过 `x = sw_wave_x0`）的下游距离。参考平面在 t0 时刻开始变化，下游每个平面晚 `d/|u|` 收到，**波面始终是平面**，与外边界（椭球）的形状无关；上游部分（x > x0）更早收到，相当于这个平面波早就在来流里传播。
+- **只在信息进入的地方施加**：入流面的流体虚拟态（ρ、p，速度不变）和入流边的电场 `E = −u×B(τ)`（取边中点的 τ）。背景场 B_add 仍是初始 IMF，新的磁场作为感应通量从边界进入（`B −= dt d₁E`），div B 不受影响；月球内部只能通过物理过程感受到变化。**不能**直接改背景场：那会让月内磁场瞬间变成新值，正好抹掉要验证的感应屏蔽。
+- **形式**（`sw_wave`）：`step`（Heaviside）、`ramp`（线性，`sw_wave_duration_s`）、`smooth`（余弦过渡）、`sine`（`S1 + (S2−S1) sin(2πτ/P)`，`sw_wave_period_s`）、`table`（文件 `sw_wave_table`，每行 `tau_s n_cc T_K Bx_nT By_nT Bz_nT`，分段线性）。S1 = `sw_*`，S2 = `sw2_B_nT / sw2_n_cc / sw2_T_K`（未给的保持不变）。速度 u 固定（它决定相速度）。
+- 时间用秒：`sw_wave_t0_s`（从计算开始算起，续算时连续），`sw_wave_x0`（默认 `auto` = 计算域最上游的点，即外边界的日下点）。
+- **按时刻输出**：`output_times_s`（秒），步长自动截短到这些时刻，输出 VTK 和 `DATA/fields_tXXXXX.XXXs.unsb`；`max_Time_s` 可代替无量纲的 `max_Time`；日志同时打印秒。VTK 另有物理单位的 `n_cc`、`u_kms`、`B_nT`、`J_nA_m2`。
+- **作图**：`LunarUns/tools/lunar_slices.py <geometry_dir> <out.png> [shift=秒] fields_*.unsb ...` 按参考图的版式画三行：XOY 平面 |B|（含月内）与电流箭头、x=−2R 平面 |B|、x=−2R 平面数密度。
+
+验证（`test_lunar`）：
+- F 平面波（Heaviside）：长方体、关闭 Lorentz 力，B_z 2→12 nT 与压力平衡的密度阶跃 5→10 cm⁻³ 被被动输运。t=2 时波面（半值处）在 x=2.0107 / 2.0060（精确 2.0000，h=0.1），h=0.05 时 2.0052 / 2.0030；离波面 1 R 处的残差 h=0.1 为 9.5e-3、h=0.05 为 5.7e-4（数值扩散，随 h 迅速减小）；div B 1e-15。注意：B 的输运走 UCT 边电场，是一阶的，`second_order=1` 只提高流体部分。
+- G 各形式：ramp 四分之一处、smooth、sine 四分之一周期、table 插值、t0 之前、下游 2 R 处晚 2 个时间单位，全部与解析值一致到 1e-9。
+
+### 参考图复现：IMF 2 → 12 nT（2026-11-19）
+参考：`tmp/Lunar/reference/Figure 2.pdf` + 说明（同一组太阳风参数与电导率；IMF z 向 2 nT 至准稳态，1 min 时上游边界改为 z 向 12 nT，其余不变；XOY 平面与 x=−2R 平面）。参考算例的计算域、网格与施加方式没有更多信息。
+
+做法：粗网格（36288 单元）二阶算到 60 s → `mpcns_pre task=refine` 把整个月球和作图区 [−4,1.6]×[−2.6,2.6]² 加密一级（242536 单元，月内 dr=0.025）→ 64 rank 从 60 s 续算到 320 s（108571 步，6253 s，div B ≤ 2.2e-12）。为了让加密后的流场先松弛 20 s，突变放在 t0=80 s，图中时间标为 t−20 s；参考平面 `sw_wave_x0=1.25`：按参考图 1 min 8 s 时波面的位置推断的参考算例上游边界（我们的计算域到 x=4，平面波在 x>1.25 处提前进入）。
+
+![IMF 2->12 nT](figures/imf_step_2to12nT.png)
+
+一致的地方：
+- 突变前（1 min）：XOY 平面尾迹中心场增强、x=−2R 平面中心沿 z 拉长的增强区、空腔大小；
+- 1 min 8 s：新磁场绕过月球、先沿尾迹向下游推进；向阳面月壳内的红色月牙（>15 nT）；屏蔽核半径约 0.6 R（参考约 0.6 R）；
+- 1 min 30 s 以后：月球后方 V 形的 |B| 增强带（13–15 nT），走向与参考图的虚线一致；月内 0.6–1 R 的 >15 nT 区。
+
+不一致的地方：
+- **屏蔽核收缩得慢**：我们 1:30 / 3 min / 5 min 约 0.55 / 0.45 / 0.35 R，参考约 0.45 / 0.22 / 0.1 R。按给定电导率（0.1–0.4 R 为 0.03–0.33 S/m）磁扩散穿过这一层需要数小时；一维球对称估算（`LunarUns/tools/induction_1d.py`：屏蔽核 8 s / 30 s / 2 min / 4 min / 10 min 为 0.68 / 0.62 / 0.54 / 0.49 / 0.41 R）与我们一致。差别更可能来自参考计算（数值扩散、月心附近网格或实际所用电导率），需要参考算例的内部网格与电导率设置才能确定。
+- **跳变的展宽**：12 nT 使总压升至 5.7 倍，跳变必然分裂为前面的压缩波（n≈6 cm⁻³、加速到 ~420 km/s）和后面的稀疏波。我们的计算域上游到 x=4，变化在到达月球前已传播约 12 s，展开约 ±1.5 R；参考图波面更陡，说明其上游边界更近。在远离月球的 y=2 线上，B 的半值点（88 s 时 x=−0.60）与平面对流的位置（−0.59）一致。
+- **x=−2R 平面**：参考图在 1.5–2 R 有 |B| 增强环（13–14 nT）和密度环（6 cm⁻³），我们的环较弱、中心 |B| 较高（~13 nT）。可能与上一条的展宽、尾迹边界的分辨率有关。
+- 月内 >15 nT 区在我们的结果中是整圈，参考主要在向阳面。
+- 近月面尾迹空腔（r=1.02–1.4，n<0.008 cm⁻³）每步有数百个单元触到密度下限，个别单元速度到 2.4 倍太阳风速（只出现在下限密度处）；参考图这里同样是空的。
+- 电流箭头：参考图标尺 50 μA/m²，由 |B| 梯度估算月内电流只有 ~0.05 μA/m²（50 nA/m²），参考图的单位可能是 nA/m²。我们的输出 `J_nA_m2`。
+
 ## 复现命令
 ```sh
 export PATH=/workspace/software/openmpi-5.0.11/bin:$PATH
@@ -98,6 +132,9 @@ cd ../02_LunarRun && ./LunarUns                            # t = 0 -> 20，约 5
 python3 <repo>/LunarUns/tools/lunar_profile.py ../01_Meshgen/geometry DATA/fields_final.unsb 0.15
 cd ../03_LunarRefine && ./mpcns_pre                        # 398335 单元，48 个分区
 cd ../04_LunarRunFine && ./LunarUns max_Time=20.5          # 细网格续算（过渡期约 1.1 s/步）
+# IMF 2 -> 12 nT 平面波（参考图）：physics.txt 里 sw_wave step, sw_wave_t0_s 60, sw2_B_nT 0 0 12；run.txt 里 output_times_s 60 68 90 180 300, max_Time_s 300
+./LunarUns second_order=1 sw_wave=step sw_wave_t0_s=60 sw2_B_nT=0,0,12 max_Time_s=300 output_times_s=60,68,90,180,300 output_dir=DATA_wave
+python3 <repo>/LunarUns/tools/lunar_slices.py ../01_Meshgen/geometry fig.png DATA_wave/fields_t00060.000s.unsb DATA_wave/fields_t00068.000s.unsb ...
 ```
 
 ## 开发记录（2026-11-16）
@@ -109,3 +146,61 @@ cd ../04_LunarRunFine && ./LunarUns max_Time=20.5          # 细网格续算（�
 6. 预条件：cap=1000 时 ILU(0)（shift 0.3）4.9 次/步，Jacobi 7.8 次/步，墙钟相同，ILU 的 divB 更小（3e-15 对 1e-12），保留 ILU；细网格上 shift 0 使 ILU 不稳定（GMRES 不收敛），restart 20 与 60 差别很小。
 7. 加密与细网格：默认 `refine.txt` 得到 398335 单元，续算稳定；`refine_solid_max_level 0` 不减少 GMRES 次数，模板保留 1。二阶粗网格稳定。
 8. 全部 25 个 ctest 通过（原有 23 个 + `test_lunar_np1/np4`），水星/火星结果不受影响（两处共享改动默认关闭）。
+
+## 开发记录（2026-11-19）：随时间变化的来流
+1. 用户提供参考图（IMF 2→12 nT，XOY 与 x=−2R 截面），先做可行性分析：缺"随时间变化的上游边界"和"按时刻输出"；一维球对称估算发现参考图中磁场深入月心的速度比给定电导率允许的快 2–5 倍；参考图电流单位疑为 nA/m²。
+2. 用户要求：上游按平面修改、随来流推进，可从某时刻按函数形式变化或 Heaviside 突变一次。实现 `physics/UpstreamWave`（相位 τ = t − t0 − d/|u|，step/ramp/smooth/sine/table），只作用于入流虚拟态与入流边电场；`output_times_s`、`max_Time_s`、VTK 物理单位字段；`tools/lunar_slices.py`。
+3. 测试 F 第一版要求"波面两侧精确"失败：离波面 1 R 处残差 0.4–1 %，是一阶数值扩散；改成二阶对比也无效（B 走 UCT 边电场，始终一阶，`second_order` 只作用于流体），最后改为网格加密对比（h 减半残差减小 17 倍）。测试 G 的 ramp 期望值写错（应为 4.5），代码无误。
+4. 复现：粗网格 300 s（40007 步）与加密网格 60→320 s（见上节）。第一次用 Monitor 监视日志时过滤条件没有触发（`tail -n 0 -F` 起点问题），改为直接查看日志。
+
+## 本地同步与粗网格核验（2026-12-06）
+
+来源为 `lab:/workspace/case/Mercury2/MPCNS_Uns` 的提交
+`092800edeb06cb8b87680fb915ca851daeaae889`（2026-11-19，Lunar 平面波扩展）。
+本地 Lunar 原先停留在共同基线 `c1c70c4`。仅同步 `LunarUns/` 和
+`case_template/Lunar/` 内的差异，不导入服务器的全局 README、PLAN、公共代码或其他行星模块。
+导电率实现、主程序及原有 profile 工具无实质差异，未覆盖。服务器仅作为只读来源。
+本地 2026-12-06 的地球提交 `5d4bf7f`、运行目录整理 `74c9a54` 和火星修复
+`c144ec1` 保留；没有合并或回退服务器的旧分支。
+
+本次同步内容：`UpstreamWave`、入流面虚拟态和入流边电场接入、秒制终止时间及定时输出、
+物理单位 VTK 字段、F/G 测试、截面绘图与一维感应估算工具、Lunar 文档和参数说明。
+求解器保持初始背景磁场不变，变化由边界电场注入；重启恢复原有 `_time`。
+
+本地核验设置：立方球 `ncube=6`、12 层固体、40 层总径向网格，8,856 单元
+（6,048 流体、2,808 固体），6 个 MPI 进程，不加密。网格拓扑、几何和各分区检查通过。
+采用二阶流体重构，其他物理参数保持模板值。为与本目录已有 PNG 的历史设置对齐，
+实际跳变时刻为 80 s、参考平面 `x0=1.25R`，输出实际时间 80/88/110/200/320 s；
+绘图标注减去 20 s，得到 60/68/90/180/300 s。此次无加密过程，连续推进至 320 s。
+这里比较的是目录内已有的加密计算 PNG，不是对原始论文数据的独立定量复核。
+
+```text
+mpiexec -n 6 LunarUns.exe config.yml second_order=1 sw_wave=step sw_wave_t0_s=80 sw_wave_x0=1.25 sw2_B_nT=0,0,12 max_Time_s=320 output_times_s=80,88,110,200,320 induction_max_it=1000
+```
+
+本地新增调整仅为 Lunar 模板的 `induction_max_it: 100 -> 1000`：首次试跑启动阶段
+100 次上限下残差达到 1.7e-3，未达到指定 1e-4；保留该试跑记录后，使用 1000 次上限从头重跑。
+上限不要求每步迭代 1000 次。正式计算各日志区间最大报告残差均不超过 1.0e-4，
+18,464 步到达 320 s，墙钟 188.3 s。两个已共同输出时刻的新旧总磁场相对 L2 差异为
+7.75e-7（80 s）和 1.21e-7（88 s）。
+
+核验结果：
+
+- `test_lunar` A–G 单核、6 核均通过；F 的 h=0.05 磁场前沿为 2.0052R（解析 2R），两种进程数一致。
+- 五个输出时刻准确；所有字段有限，流体密度及由守恒量直接重算的压力为正。
+  最低压力达到设置的 1e-10 下限，因此正压力本身不代表已达网格收敛。
+- 独立按面磁通和带符号单元边界重算的最大相对 divB 为 3.94e-14。
+- 6 核从 80 s 重启至 88 s，自动跳过已过去的定时输出；与连续计算的相对 L2 差异：
+  U_H 为 4.01e-11、感应磁通为 5.05e-10、总磁场为 3.00e-10。
+- 与已有加密 PNG 相比，粗网格保留月内屏蔽、向阳面磁场增强和尾迹密度空腔；
+  V 形尾迹增强带和尾迹截面环结构明显减弱，截面有立方球粗网格的棱角。
+  本次结果支持变来流和续算流程工作正常，不能据此宣称细节已达到参考图或网格收敛。
+- 以赤道面插值后的 |B|=7 nT 首次径向交点、72 个方向的中位数定义屏蔽核半径，
+  图示 68/90/180/300 s 分别约为 0.693/0.619/0.530/0.480R。
+  这一明确等值线定义不可与旧文档目测半径直接作严格误差比较。
+
+运行数据位于源码仓库外 `../Run/lunar_reproduction_20261206/`：
+`server_snapshot/` 保存只读下载副本；`synced_files.json` 记录同步来源；
+`wave/run_result.json` 保存完整命令、程序哈希与耗时；`wave/validation.json` 保存逐时刻检查；
+`restart_80_to_88/comparison.json` 保存续算对比；`wave/imf_step_coarse_np6.png` 为本次五时刻截面图。
+运行与检查脚本为 `run_wave.py`、`analyze_wave.py`、`check_restart.py`。
