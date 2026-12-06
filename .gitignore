@@ -9,6 +9,22 @@
 *.sol
 __pycache__/
 
+# Generated checkpoints, compiled programs and local scratch directories.
+*.unsb
+*.exe
+*.dll
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+/TEMP/
+/tmp/
+/EarthUns/cases/geometry/
+/EarthUns/cases/northward/
+/EarthUns/cases/southward/
+/EarthUns/cases/solution/
+
 # generated run folders (work directories) are not tracked
 /CASE/
 /work/

@@ -16,6 +16,7 @@
 #include "uns/parallel/Distributor.h"
 #include "uns/partition/Partitioner.h"
 #include "uns/refine/Refine.h"
+#include "../EarthUns/io/RefineCheckpoint.h"
 #include <map>
 
 using namespace uns;
@@ -288,9 +289,11 @@ int run_refine(const Params &p)
     if (!ffile.empty())
     {
         std::uint64_t h = 0;
-        for (auto &f : io::read_fields(ffile, &h)) fields[f.name] = std::move(f);
+        for (auto &f : io::read_fields(ffile, &h))
+            if(!fields.emplace(f.name,std::move(f)).second)throw std::runtime_error("duplicate coarse field");
         if (h != 0 && h != topology_hash(coarse.cx)) throw  // h == 0: written by the solver, which cannot hash the global complex
              std::runtime_error("coarse fields do not belong to the coarse complex (topology hash differs)");
+        if(earth::checkpoint::is_earth(fields))earth::checkpoint::validate(fields,earth::checkpoint::signature(coarse));
         if (fields.count("rho")) sol.rho = fields["rho"].values;
         if (fields.count("p")) sol.p = fields["p"].values;
         auto vec3 = [&](const char *n, std::vector<Vec3> &v) {
@@ -340,6 +343,13 @@ int run_refine(const Params &p)
     std::vector<io::VtkField> vtk;
     vtk.push_back({"level", 1, std::vector<double>(rr.cell_level.begin(), rr.cell_level.end())});
     vtk.push_back({"coarse_cell", 1, std::vector<double>(rr.parent_cell.begin(), rr.parent_cell.end())});
+    if(earth::checkpoint::is_earth(fields))
+    {
+        out_fields=earth::checkpoint::refine(coarse,cg,fields,rr,fg,p.get_bool("refine_prolong_linear",false));
+        for(const auto &f:out_fields)if(f.dim==Dim::Cell)vtk.push_back({f.name,f.ncomp,f.values});
+    }
+    else
+    {
     if (fields.count("B"))
     {
         TransferReport tr;
@@ -363,6 +373,7 @@ int run_refine(const Params &p)
         }
         vtk.push_back({f.name, f.ncomp, f.values});
         out_fields.push_back(std::move(f));
+    }
     }
     int rc;
     int K, M, nr;
