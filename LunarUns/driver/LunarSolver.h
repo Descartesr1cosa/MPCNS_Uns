@@ -45,6 +45,7 @@ struct LunarParams
     double rho_floor_frac = 1e-3;   // density floor = fraction of the solar-wind density (LunarZ3: 1e-3)
     bool resistive = true;          // resistive interior; 0 = perfectly conducting Moon (surface E = 0)
     bool absorbing = true;          // absorbing surface; 0 = slip wall
+    double surface_eta_scale = 1.0; // diagnostic only: scale resistivity on solid/fluid surface edges, without changing the interior profile
     ConductivityProfile sigma;
     UpstreamWave wave;              // time-dependent solar wind as a plane wave (sw_wave = none: steady)
     double time_unit_s = 4.3435;    // L_ref / U_ref

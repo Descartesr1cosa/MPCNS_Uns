@@ -57,6 +57,9 @@ LunarParams LunarParams::from_params(const Params &pin)
     m.rho_floor_frac = p.get_double("lunar_rho_floor_frac", m.rho_floor_frac);
     m.resistive = p.get_bool("lunar_resistive", true);
     m.absorbing = p.get_bool("lunar_absorbing_surface", true);
+    m.surface_eta_scale = p.get_double("lunar_surface_eta_scale", 1.0);
+    if (!(m.surface_eta_scale > 0) || !std::isfinite(m.surface_eta_scale))
+        throw std::runtime_error("lunar_surface_eta_scale must be finite and positive (diagnostic; default 1)");
     m.sigma = ConductivityProfile::from_params(p, m.mu0, m.U, m.L);
 
     Config &c = m.cfg;
@@ -173,6 +176,18 @@ void LunarSolver::initialize()
         if (flag[e] == 0.0) continue;
         eta_edge_[e] = prm_.sigma.eta_nd(norm(geo_.edge_mid[e]));
         if (e < cx.ent[1].n_owned) { eta_lo = std::min(eta_lo, eta_edge_[e]); eta_hi = std::max(eta_hi, eta_edge_[e]); n_res += 1; }
+    }
+    if (prm_.surface_eta_scale != 1.0)
+    {
+        // Controlled interface experiment: do not alter radial sigma or bulk eta.
+        // Only the edge owner has every incident cell/face; distribute its choice.
+        for (Id e = 0; e < cx.ent[1].n_owned; ++e)
+            if (bc_.edge_mode[e] == 1) eta_edge_[e] *= prm_.surface_eta_scale;
+        ex_.forward(Dim::Edge, eta_edge_.data());
+        eta_lo = 1e300; eta_hi = 0;
+        for (Id e = 0; e < cx.ent[1].n_owned; ++e)
+            if (eta_edge_[e] > 0) { eta_lo = std::min(eta_lo, eta_edge_[e]); eta_hi = std::max(eta_hi, eta_edge_[e]); }
+        if (rank_ == 0) std::printf("[Lunar diagnostic] surface-edge eta scale = %.9g; interior profile unchanged\n", prm_.surface_eta_scale);
     }
     if (prm_.resistive) ind_.set_edge_resistivity(eta_edge_, true); // full dual-geometry correction in the lunar interior
     ex_.allreduce(&eta_lo, 1, MPI_MIN);
