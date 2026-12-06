@@ -35,8 +35,10 @@ public:
     bool has_hall() const { return hall_; }
 
     // Arbitrary resistive profile instead of the Mercury window of the Config (Lunar branch): eta_edge[e] = nondimensional magnetic diffusivity
-    // of every local edge (0 = no resistive coupling).  Call once after construction, with the same value of `any` on every rank (collective use).
-    void set_edge_resistivity(const std::vector<double> &eta_edge);
+    // of every local edge (0 = no resistive coupling). Collective: `consistent` must agree on every rank.
+    // consistent=true adds both nonorthogonal dual-line and dual-face corrections (Lunar).
+    // The legacy diagonal operator remains available for other callers and negative controls.
+    void set_edge_resistivity(const std::vector<double> &eta_edge, bool consistent = false);
 
     // Frozen data of the step: total cell field B0 (3 per local cell) and electron density n_e,eff per local cell (0 for non-fluid cells).
     void set_frozen_state(const double *B0_cell, const double *ne_eff_cell);
@@ -82,6 +84,8 @@ private:
     std::vector<double> alpha_;               // taper * hall_coef / ne_eff per cell (set_frozen_state)
     std::vector<double> B0_;                  // frozen total cell field
     std::vector<double> recon_;               // 3 coefficients per c2f entry: B_c = sum_k recon_k * Phi_{f_k}
+    bool consistent_resistivity_ = false;
+    std::vector<uns::Vec3> resistive_correction_; // per c2f: dual segment minus diagonal-star prediction
     std::vector<std::int64_t> ce_ptr_;        // owned cell -> (edge, weight*t_e) list
     std::vector<uns::Id> ce_edge_;
     std::vector<uns::Vec3> ce_wt_;

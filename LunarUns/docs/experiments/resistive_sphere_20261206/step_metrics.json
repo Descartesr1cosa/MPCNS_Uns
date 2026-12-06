@@ -1,0 +1,162 @@
+[
+  {
+    "case": "step_uniform_n4_a0_f0_np6",
+    "data_prefix": "step_uniform_n4_a0_f0_np6",
+    "A4": 0.09005246923892123,
+    "phase": -3.141592653564833,
+    "ring_mean": 8.934195322798482,
+    "ring_rms": 1.6067569333114269
+  },
+  {
+    "case": "step_uniform_n4_a22.5_f0_np6",
+    "data_prefix": "step_uniform_n4_a22.5_f0_np6",
+    "A4": 0.09005246907251666,
+    "phase": 1.5707963269046767,
+    "ring_mean": 8.934195322843932,
+    "ring_rms": 1.606756933352225
+  },
+  {
+    "case": "step_uniform_n4_a0_f1_np6",
+    "data_prefix": "step_uniform_n4_a0_f1_np6",
+    "A4": 0.07284707522059522,
+    "phase": 9.3387176297365e-12,
+    "ring_mean": 8.957195541905161,
+    "ring_rms": 1.6293257963022532
+  },
+  {
+    "case": "step_uniform_n4_a22.5_f1_np6",
+    "data_prefix": "step_uniform_n4_a22.5_f1_np6",
+    "A4": 0.07284707532235764,
+    "phase": -1.570796326936679,
+    "ring_mean": 8.957195541962415,
+    "ring_rms": 1.6293257963618586
+  },
+  {
+    "case": "step_uniform_n8_a0_f0_np6",
+    "data_prefix": "step_uniform_n8_a0_f0_np6",
+    "A4": 0.25642431483422967,
+    "phase": 3.1415926533295138,
+    "ring_mean": 7.000453265000267,
+    "ring_rms": 0.44653969354996553
+  },
+  {
+    "case": "step_uniform_n8_a22.5_f0_np6",
+    "data_prefix": "step_uniform_n8_a22.5_f0_np6",
+    "A4": 0.25642431533421806,
+    "phase": 1.5707963256353765,
+    "ring_mean": 7.00045326502799,
+    "ring_rms": 0.44653969371720575
+  },
+  {
+    "case": "step_uniform_n8_a0_f1_np6",
+    "data_prefix": "step_uniform_n8_a0_f1_np6",
+    "A4": 0.01928715654402817,
+    "phase": 2.3421671045537015e-09,
+    "ring_mean": 6.999199088259924,
+    "ring_rms": 0.3961464038807701
+  },
+  {
+    "case": "step_uniform_n8_a22.5_f1_np6",
+    "data_prefix": "step_uniform_n8_a22.5_f1_np6",
+    "A4": 0.01928715662573009,
+    "phase": -1.57079632326408,
+    "ring_mean": 6.999199087846279,
+    "ring_rms": 0.39614640346921376
+  },
+  {
+    "case": "step_uniform_n12_a0_f0_np6",
+    "data_prefix": "step_uniform_n12_a0_f0_np6",
+    "A4": 0.293920992872566,
+    "phase": -3.141592653262622,
+    "ring_mean": 6.658744822502963,
+    "ring_rms": 0.30922410591341304
+  },
+  {
+    "case": "step_uniform_n12_a0_f1_np6",
+    "data_prefix": "step_uniform_n12_a0_f1_np6",
+    "A4": 0.008332350095175257,
+    "phase": -1.8628444445893396e-08,
+    "ring_mean": 6.6510068879554805,
+    "ring_rms": 0.18029716421971154
+  },
+  {
+    "case": "step_layered_n4_a0_f0_np6",
+    "data_prefix": "step_layered_n4_a0_f0_np6",
+    "A4": 0.17362666456607603,
+    "phase": 3.14159263431016,
+    "ring_mean": 10.942754701218885,
+    "ring_rms": 1.8232068364516354
+  },
+  {
+    "case": "step_layered_n4_a22.5_f0_np6",
+    "data_prefix": "step_layered_n4_a22.5_f0_np6",
+    "A4": 0.17362662596189496,
+    "phase": 1.5707963481110339,
+    "ring_mean": 10.942754458732027,
+    "ring_rms": 1.823206592275872
+  },
+  {
+    "case": "step_layered_n4_a0_f1_np6",
+    "data_prefix": "step_layered_n4_a0_f1_np6",
+    "A4": 0.2393068483275873,
+    "phase": -1.9960714661277762e-08,
+    "ring_mean": 10.983085392532047,
+    "ring_rms": 1.8663936841240534
+  },
+  {
+    "case": "step_layered_n4_a22.5_f1_np6",
+    "data_prefix": "step_layered_n4_a22.5_f1_np6",
+    "A4": 0.2393069309098142,
+    "phase": -1.5707963322568677,
+    "ring_mean": 10.98308645114341,
+    "ring_rms": 1.8663947458872112
+  },
+  {
+    "case": "step_layered_n8_a0_f0_np6",
+    "data_prefix": "step_layered_n8_a0_f0_np6",
+    "A4": 0.3186498529219107,
+    "phase": 3.141592625455258,
+    "ring_mean": 6.833915384457633,
+    "ring_rms": 0.4297377081436189
+  },
+  {
+    "case": "step_layered_n8_a22.5_f0_np6",
+    "data_prefix": "step_layered_n8_a22.5_f0_np6",
+    "A4": 0.31864991056316316,
+    "phase": 1.5707963440719261,
+    "ring_mean": 6.8339131493186125,
+    "ring_rms": 0.42973588415671055
+  },
+  {
+    "case": "step_layered_n8_a0_f1_np6",
+    "data_prefix": "step_layered_n8_a0_f1_np6",
+    "A4": 0.08889382128363592,
+    "phase": -9.940635121799234e-09,
+    "ring_mean": 6.874910826021783,
+    "ring_rms": 0.40040038149752516
+  },
+  {
+    "case": "step_layered_n8_a22.5_f1_np6",
+    "data_prefix": "step_layered_n8_a22.5_f1_np6",
+    "A4": 0.08889632674302031,
+    "phase": -1.5707963109628764,
+    "ring_mean": 6.874936542023134,
+    "ring_rms": 0.40042605733742836
+  },
+  {
+    "case": "step_layered_n12_a0_f0_np6",
+    "data_prefix": "step_layered_n12_a0_f0_np6",
+    "A4": 0.3362580534169093,
+    "phase": 3.141592653537085,
+    "ring_mean": 5.899189353648138,
+    "ring_rms": 0.26786749373035507
+  },
+  {
+    "case": "step_layered_n12_a0_f1_np6",
+    "data_prefix": "layered_n12_tight_restart80",
+    "A4": 0.040697894949538946,
+    "phase": 1.0289795624051914e-11,
+    "ring_mean": 5.917526524538938,
+    "ring_rms": 0.09246117503461695
+  }
+]

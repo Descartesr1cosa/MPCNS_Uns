@@ -174,7 +174,7 @@ void LunarSolver::initialize()
         eta_edge_[e] = prm_.sigma.eta_nd(norm(geo_.edge_mid[e]));
         if (e < cx.ent[1].n_owned) { eta_lo = std::min(eta_lo, eta_edge_[e]); eta_hi = std::max(eta_hi, eta_edge_[e]); n_res += 1; }
     }
-    if (prm_.resistive) ind_.set_edge_resistivity(eta_edge_);
+    if (prm_.resistive) ind_.set_edge_resistivity(eta_edge_, true); // full dual-geometry correction in the lunar interior
     ex_.allreduce(&eta_lo, 1, MPI_MIN);
     ex_.allreduce(&eta_hi, 1, MPI_MAX);
     ex_.allreduce(&n_res, 1, MPI_SUM);

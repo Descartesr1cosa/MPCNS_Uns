@@ -1,0 +1,71 @@
+Start testing: Dec 06 17:23 马来西亚半岛标准时间
+----------------------------------------------------------
+3/39 Testing: test_resistive_sphere_n4_np1
+3/39 Test: test_resistive_sphere_n4_np1
+Command: "C:/Program Files/Microsoft MPI/Bin/mpiexec.exe" "-n" "1" "E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns/lunar_induction_sphere.exe" "4" "22.5" "1" "0.2" "0.002"
+Directory: E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns
+"test_resistive_sphere_n4_np1" start time: Dec 06 17:23 马来西亚半岛标准时间
+Output:
+----------------------------------------------------------
+n=4 angle=22.5 fixed=1 np=1 cells=832 steps=100 constE=5.7393114662e-16 L2flux=0.0264695340348 energy=1.03599097854->0.519383002245 maxgrowth=0 div=1.325e-15 res=4.88e-11 it=401
+requested_rtol=1e-10 max_it=1000 restart=40 steps_above_requested_tolerance=0
+<end of output>
+Test time =   0.24 sec
+----------------------------------------------------------
+Test Passed.
+"test_resistive_sphere_n4_np1" end time: Dec 06 17:23 马来西亚半岛标准时间
+"test_resistive_sphere_n4_np1" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/39 Testing: test_resistive_sphere_n8_np1
+4/39 Test: test_resistive_sphere_n8_np1
+Command: "C:/Program Files/Microsoft MPI/Bin/mpiexec.exe" "-n" "1" "E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns/lunar_induction_sphere.exe" "8" "22.5" "1" "0.2" "0.002"
+Directory: E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns
+"test_resistive_sphere_n8_np1" start time: Dec 06 17:23 马来西亚半岛标准时间
+Output:
+----------------------------------------------------------
+n=8 angle=22.5 fixed=1 np=1 cells=6656 steps=100 constE=1.44278922192e-15 L2flux=0.00940428977067 energy=1.09910729292->0.55053417355 maxgrowth=0 div=2.61e-15 res=7.966e-11 it=603
+requested_rtol=1e-10 max_it=1000 restart=40 steps_above_requested_tolerance=0
+<end of output>
+Test time =   1.77 sec
+----------------------------------------------------------
+Test Passed.
+"test_resistive_sphere_n8_np1" end time: Dec 06 17:23 马来西亚半岛标准时间
+"test_resistive_sphere_n8_np1" time elapsed: 00:00:01
+----------------------------------------------------------
+
+5/39 Testing: test_resistive_sphere_n4_np6
+5/39 Test: test_resistive_sphere_n4_np6
+Command: "C:/Program Files/Microsoft MPI/Bin/mpiexec.exe" "-n" "6" "E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns/lunar_induction_sphere.exe" "4" "22.5" "1" "0.2" "0.002"
+Directory: E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns
+"test_resistive_sphere_n4_np6" start time: Dec 06 17:23 马来西亚半岛标准时间
+Output:
+----------------------------------------------------------
+n=4 angle=22.5 fixed=1 np=6 cells=832 steps=100 constE=2.08446481123e-15 L2flux=0.0264695340348 energy=1.03599097854->0.519383002244 maxgrowth=0 div=1.169e-15 res=8.562e-11 it=501
+requested_rtol=1e-10 max_it=1000 restart=40 steps_above_requested_tolerance=0
+<end of output>
+Test time =   0.23 sec
+----------------------------------------------------------
+Test Passed.
+"test_resistive_sphere_n4_np6" end time: Dec 06 17:23 马来西亚半岛标准时间
+"test_resistive_sphere_n4_np6" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/39 Testing: test_resistive_sphere_n8_np6
+6/39 Test: test_resistive_sphere_n8_np6
+Command: "C:/Program Files/Microsoft MPI/Bin/mpiexec.exe" "-n" "6" "E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns/lunar_induction_sphere.exe" "8" "22.5" "1" "0.2" "0.002"
+Directory: E:/2_ClassFiles/x2026/2026Autumn/Dev/MPCNS_Uns/build/LunarUns
+"test_resistive_sphere_n8_np6" start time: Dec 06 17:23 马来西亚半岛标准时间
+Output:
+----------------------------------------------------------
+n=8 angle=22.5 fixed=1 np=6 cells=6656 steps=100 constE=8.15632932123e-15 L2flux=0.0094042897722 energy=1.09910729292->0.550534173551 maxgrowth=0 div=3.167e-15 res=9.777e-11 it=711
+requested_rtol=1e-10 max_it=1000 restart=40 steps_above_requested_tolerance=0
+<end of output>
+Test time =   1.18 sec
+----------------------------------------------------------
+Test Passed.
+"test_resistive_sphere_n8_np6" end time: Dec 06 17:23 马来西亚半岛标准时间
+"test_resistive_sphere_n8_np6" time elapsed: 00:00:01
+----------------------------------------------------------
+
+End testing: Dec 06 17:23 马来西亚半岛标准时间

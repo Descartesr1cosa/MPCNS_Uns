@@ -103,12 +103,26 @@ ImplicitInduction::ImplicitInduction(const LocalMesh &lm, const Geometry &geo, c
     if (use_ilu_ && active() && !ideal_) build_precond_pattern();
 }
 
-void ImplicitInduction::set_edge_resistivity(const std::vector<double> &eta)
+void ImplicitInduction::set_edge_resistivity(const std::vector<double> &eta, bool consistent)
 {
     const Id ne = lm_.mesh.cx.n_edges();
     if (static_cast<Id>(eta.size()) != ne) throw std::runtime_error("ImplicitInduction::set_edge_resistivity: one value per local edge expected");
     for (Id e = 0; e < ne; ++e) m_[e] = eta[e] > 0 ? eta[e] / geo_.star1[e] : 0.0;
     resistive_ = true;
+    consistent_resistivity_ = consistent;
+    if (consistent)
+    {
+        const auto &cx = lm_.mesh.cx;
+        resistive_correction_.assign(cx.c2f.nnz(), Vec3());
+        for (Id c = 0; c < cx.ent[3].n_owned; ++c)
+            for (auto k = cx.c2f.begin(c); k < cx.c2f.end(c); ++k)
+            {
+                const Id f = cx.c2f.idx[k];
+                const Vec3 d = geo_.face_center[f] - geo_.cell_center[c];
+                const double a = geo_.face_area_mag[f];
+                resistive_correction_[k] = static_cast<double>(cx.c2f.sgn[k]) * d - (norm(d) / a) * geo_.face_area[f];
+            }
+    }
     if (use_ilu_ && !ideal_) build_precond_pattern(); // the ILU pattern carries m_
 }
 
@@ -146,7 +160,7 @@ void ImplicitInduction::apply_F(const double *phi, double *out)
             const double v = geo_.star2[f] * phi[f];
             for (auto k = cx.f2e.begin(f); k < cx.f2e.end(f); ++k) part_[3 * static_cast<std::size_t>(cx.f2e.idx[k])] += cx.f2e.sgn[k] * v;
         }
-    if (hall_ || ideal_)
+    if (hall_ || ideal_ || consistent_resistivity_)
         for (Id c = 0; c < nc; ++c) // cell field from the face fluxes
         {
             Vec3 b;
@@ -157,9 +171,43 @@ void ImplicitInduction::apply_F(const double *phi, double *out)
             }
             bcell_[3 * c] = b.x; bcell_[3 * c + 1] = b.y; bcell_[3 * c + 2] = b.z;
         }
+    // Restore the tangential part of each cell-centre -> face-centre dual segment.
+    // For a constant B, the diagonal contribution plus this correction is exactly
+    // the line integral B.dx; closed interior dual loops consequently give zero.
+    // Residual face fluxes retain the original positive diagonal stabilization.
+    if (resistive_ && consistent_resistivity_)
+        for (Id c = 0; c < no; ++c)
+        {
+            const Vec3 b(bcell_[3*c], bcell_[3*c+1], bcell_[3*c+2]);
+            for (auto k = cx.c2f.begin(c); k < cx.c2f.end(c); ++k)
+            {
+                const Id f = cx.c2f.idx[k];
+                const double v = dot(resistive_correction_[k], b);
+                for (auto q = cx.f2e.begin(f); q < cx.f2e.end(f); ++q)
+                    part_[3 * static_cast<std::size_t>(cx.f2e.idx[q])] += cx.f2e.sgn[q] * v;
+            }
+        }
     // The LS curl needs neighbouring cell values from their owners, including on
     // the outer ghost layer where the locally reconstructed stencil can differ.
-    if (hall_) ex_.forward(Dim::Cell, bcell_.data(), 3);
+    if (hall_ || (resistive_ && consistent_resistivity_)) ex_.forward(Dim::Cell, bcell_.data(), 3);
+    if (hall_ || (resistive_ && consistent_resistivity_)) current_.apply(ex_, bcell_.data(), jcell_.data());
+    if (resistive_ && consistent_resistivity_)
+        for (Id e = 0; e < ne; ++e)
+        {
+            // The dual area is generally NOT parallel to the primal edge.
+            // The dual circulation supplies J.S. Correct its scalar projection
+            // using the same linearly reconstructed cell curl as the Hall term:
+            // E/eta = (J.S)/star1 + J.(edge_vec - S/star1).
+            // Assemble only owned cell shares, including solid cells.
+            const Vec3 correction = geo_.star1[e] * geo_.edge_vec[e] - geo_.edge_dual_area[e];
+            for (auto k = geo_.ec_ptr[e]; k < geo_.ec_ptr[e+1]; ++k)
+            {
+                const Id c = geo_.ec_cell[k];
+                if (c >= no) continue;
+                const Vec3 j(jcell_[3*c], jcell_[3*c+1], jcell_[3*c+2]);
+                part_[3 * static_cast<std::size_t>(e)] += geo_.ec_weight[k] * dot(j, correction);
+            }
+        }
     if (ideal_ && u_ideal_)
     {
         IdealInputs in;
@@ -170,7 +218,6 @@ void ImplicitInduction::apply_F(const double *phi, double *out)
     }
     if (hall_)
     {
-        current_.apply(ex_, bcell_.data(), jcell_.data());
         for (Id c = 0; c < no; ++c)
         {
             if (alpha_[c] == 0.0) continue;

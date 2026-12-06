@@ -1,0 +1,9 @@
+{
+  "sources": {
+    "Figure 2.pdf": "a0fcec7ceacd6ead3287eac55dd5e079944eef6f048ed4e90194c068aff13308",
+    "新建 文本文档.txt": "0109112a57dcdd181eb5d67980162e328a5d865ac987259a2fb586d63d3b944f",
+    "imf_step_2to12nT.png": "132314b349b7167a503dc3f3b843075eb88469c47957f443f3cf3fd577f50df0"
+  },
+  "description": "这个图就是我用之前给您的太阳风参数和电导率数据得到的结果。磁场最开始设为z方向2nT，整个系统达到准稳态后（我们的模拟里1分钟的时候），在上边界条件处把磁场设为z方向12nT，别的太阳风参数不变，然后得到的XOY平面和x=-2R平面在不同时刻的结果。箭头是电流。",
+  "render": "lunar_target_figure2.png: Poppler rendering of Figure 2.pdf, original color values; no solver data extracted from the raster."
+}

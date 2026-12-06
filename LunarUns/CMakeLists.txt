@@ -12,7 +12,20 @@ add_executable(LunarUns main.cpp)
 uns_target_defaults(LunarUns)
 target_link_libraries(LunarUns PRIVATE lunar_core)
 
+add_executable(lunar_induction_sphere tools/induction_sphere.cpp)
+uns_target_defaults(lunar_induction_sphere)
+target_link_libraries(lunar_induction_sphere PRIVATE lunar_core uns_partition uns_generate)
+
 if(UNS_BUILD_TESTS)
+  foreach(n 1 6)
+    foreach(resolution 4 8)
+      add_test(NAME test_resistive_sphere_n${resolution}_np${n}
+               COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${n}
+                       ${MPIEXEC_PREFLAGS} $<TARGET_FILE:lunar_induction_sphere> ${MPIEXEC_POSTFLAGS}
+                       ${resolution} 22.5 1 0.2 0.002)
+      set_tests_properties(test_resistive_sphere_n${resolution}_np${n} PROPERTIES PROCESSORS ${n})
+    endforeach()
+  endforeach()
   add_executable(test_lunar tests/test_lunar.cpp)
   uns_target_defaults(test_lunar)
   target_include_directories(test_lunar PRIVATE ${PROJECT_SOURCE_DIR}/tests)

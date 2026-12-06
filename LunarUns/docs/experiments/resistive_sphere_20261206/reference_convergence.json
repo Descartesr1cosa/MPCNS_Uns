@@ -1,0 +1,14 @@
+[
+  {
+    "mode": "step_uniform",
+    "max_profile_change_nT": 0.007822039617590093,
+    "ring_change_nT": 0.0018248888279803297,
+    "relative_profile_L2": 0.0005132445469081615
+  },
+  {
+    "mode": "step_layered",
+    "max_profile_change_nT": 0.0016881783224458324,
+    "ring_change_nT": 0.001180658787548162,
+    "relative_profile_L2": 5.191472902928552e-05
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "a": "gaussian_n8_a0_f1_np1",
+    "b": "full_n8_f1_a0",
+    "rotation": 0,
+    "relative_L2": 8.091821085409478e-12,
+    "max_vector_delta": 3.088123299772385e-11
+  },
+  {
+    "a": "step_layered_n8_a0_f1_np1",
+    "b": "step_layered_n8_a0_f1_np6",
+    "rotation": 0,
+    "relative_L2": 1.1367233196680145e-06,
+    "max_vector_delta": 5.3067416691034154e-05
+  },
+  {
+    "a": "tight_layered_np1",
+    "b": "tight_layered_np6",
+    "rotation": 0,
+    "relative_L2": 1.2960495294134908e-08,
+    "max_vector_delta": 6.062390420561438e-07
+  },
+  {
+    "a": "tight_layered_np6",
+    "b": "tight_layered_rot_np6",
+    "rotation": 22.5,
+    "relative_L2": 1.2332074475121494e-08,
+    "max_vector_delta": 5.767381989106376e-07
+  },
+  {
+    "a": "layered_n12_restart80",
+    "b": "layered_n12_tight_restart80",
+    "rotation": 0,
+    "relative_L2": 8.110150371421011e-08,
+    "max_vector_delta": 4.320107569404804e-06
+  }
+]
