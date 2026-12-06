@@ -1,12 +1,13 @@
 """Sequential, one-factor Earth startup/inner-boundary/dissipation checks.
 
-One solver rank; 648 cells by default; all output under workspace/TEMP.
+One solver rank; 648 cells by default; all output under workspace/Run.
 Each entry is an independent run, never a continuation or a retuned initial state.
 """
 import argparse
 import json
 import os
 from pathlib import Path
+from run_paths import checked_work_directory
 import subprocess
 import sys
 
@@ -28,7 +29,6 @@ CASES = {
 
 
 def main():
-    workspace = Path(__file__).resolve().parents[3]
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--work', type=Path, required=True)
     ap.add_argument('--panel', type=int, choices=(3, 5, 7), default=3)
@@ -36,9 +36,7 @@ def main():
     ap.add_argument('--end-seconds', type=float, default=1200)
     ap.add_argument('--wall-seconds', type=float, default=20)
     args = ap.parse_args()
-    work = args.work.resolve()
-    if not work.is_relative_to(workspace/'TEMP') or work == workspace/'TEMP':
-        ap.error('work must be a subdirectory of workspace/TEMP')
+    work = checked_work_directory(args.work, ap)
     if work.exists() and any(work.iterdir()):
         ap.error('choose an empty directory')
     if not 0 < args.end_seconds <= 1200 or not 0 < args.wall_seconds <= 120:

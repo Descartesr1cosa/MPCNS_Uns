@@ -1,6 +1,6 @@
 # Earth 内部非共形 CT 修复与版本维护
 
-2026-12-06。本地仓库是源码、测试和说明的维护及提交来源；云端 `/workspace/case/Mercury3/Earth` 是调试部署副本。云端定位出的修复经差异核对后回收到本地，再从本地构建、验证和部署。版本库仅保存源码、测试、输入模板、说明与精简验证摘要；程序产物、临时文件、日志、检查点和计算场数据保留在仓库外。
+2026-12-06。本地仓库是源码、测试和说明的维护及提交来源；云端 `/workspace/case/Mercury3/Earth` 是调试部署副本。云端定位出的修复经差异核对后回收到本地，再从本地构建、验证和部署。版本库仅保存源码、测试、输入模板、说明与精简验证摘要；构建产物放在忽略的 `build/` 中，运行临时文件、日志、检查点和计算场数据放在仓库外 `Run/`。
 
 ## 1. 已合入的修复
 
@@ -43,15 +43,15 @@ GCC 13.3.0、OpenMPI 5.0.11、2 MPI ranks；基础网格 3,000 单元，局部�
 
 ## 3. 本地构建与复查
 
-构建目录位于仓库外的工作区 `TEMP/mpcns_check/build`。Windows 使用现有 MinGW/MS-MPI，详见 [WindowsRun.md](WindowsRun.md)。限制为串行构建、顺序测试、每个 MPI 测试至多两个 ranks：
+当前构建目录为仓库内未跟踪的 `build/`，实际算例及结果放在仓库外的工作区 `Run/`。2026-12-06 整理时，文中的历史 `TEMP/earth_*` 和 `TEMP/mpcns_check` 已整体移至同名 `Run/` 子目录，历史日志中的路径仍按运行时原样保留。旧构建仅归档，不能直接作为搬迁后的可用构建。Windows 使用现有 MinGW/MS-MPI，详见 [WindowsRun.md](WindowsRun.md)。限制为串行构建、顺序测试、每个 MPI 测试至多两个 ranks：
 
 本地同步后已重新构建并实测：11/11 回归通过，耗时 38.85 s。新的 `--slices-only` 入口也已用本地已有 2,100 单元快照验证，XY/XZ 各得到 280 个有效多边形，压缩包校验通过。该切面冒烟测试不替代上节的云端 180 s 物理算例验证。
 
 兼容性复查：MercuryUns、MarsUns、LunarUns、Common 和底层网格/通信库相对原 Git HEAD `c1c70c4` 无修改。三个旧模型的单/双 rank 回归共 6/6 通过；以同一编译器和共享库重新构建该 HEAD 的预处理器，与当前版本比较三个模型的网格生成、无场加密、常数/线性插值，共 12 组、90 个输出文件逐字节一致。新增 Earth 插值只由 `_earth_model` 或 `U_Earth` 字段触发；非 Earth 路径的行为变化是重复字段名改为报错。验证使用缩小网格和一层局部加密，未重跑旧模型的生产规模长时间模拟；原始日志保留在工作区 `TEMP/earth_compatibility_20261206/`，不随代码提交。
 
 ```powershell
-cmake --build ../TEMP/mpcns_check/build --parallel 1 --target EarthUns mpcns_pre test_earth test_earth_restart test_earth_nonconformal_positivity test_io test_refine_spec test_refine_mesh
-ctest --test-dir ../TEMP/mpcns_check/build -j1 --output-on-failure -R '^(test_earth.*|test_io|test_refine_spec|test_refine_mesh)$'
+cmake --build build --parallel 1 --target EarthUns mpcns_pre test_earth test_earth_restart test_earth_nonconformal_positivity test_io test_refine_spec test_refine_mesh
+ctest --test-dir build -j1 --output-on-failure -R '^(test_earth.*|test_io|test_refine_spec|test_refine_mesh)$'
 ```
 
 先用 [verify_restart.py](../EarthUns/tools/verify_restart.py) 在新的工作目录生成粗网格检查点并验证两层/三层加密。该脚本默认验证 **60→90 s**；它不会自动执行本页的 180 s 长程测试。

@@ -1,7 +1,7 @@
 """Bounded, sequential Earth grid study. A failed solver is a recorded result.
 
 At most 8232 cells, 12000 steps, 1200 physical seconds and 120 wall seconds/run.
-No build, package installation, git operation or output outside workspace/TEMP.
+No build, package installation, git operation or output outside workspace/Run.
 """
 from __future__ import annotations
 import argparse
@@ -9,16 +9,16 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from run_paths import BUILD_ROOT, checked_work_directory
 import subprocess
 import time
 
 
 def main() -> None:
     repo = Path(__file__).resolve().parents[2]
-    workspace = repo.parent
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--work", type=Path, required=True)
-    ap.add_argument("--build", type=Path, default=workspace / "TEMP/mpcns_check/build")
+    ap.add_argument("--build", type=Path, default=BUILD_ROOT)
     ap.add_argument("--panels", type=int, choices=(3, 5, 7), nargs="+", default=[3, 5, 7])
     ap.add_argument("--ranks", type=int, choices=(1, 2), default=1)
     ap.add_argument("--mpiexec", default="mpiexec")
@@ -52,9 +52,7 @@ def main() -> None:
         ap.error("hybrid beta threshold must be in (0,100]")
     if args.method != "legacy":
         args.uct = 0
-    work = args.work.resolve()
-    if not work.is_relative_to((workspace / "TEMP").resolve()) or work == (workspace / "TEMP").resolve():
-        ap.error("--work must be a subdirectory of workspace/TEMP")
+    work = checked_work_directory(args.work, ap)
     if work.exists() and any(work.iterdir()):
         ap.error("choose an empty work directory; existing studies are never overwritten")
     build = args.build.resolve()

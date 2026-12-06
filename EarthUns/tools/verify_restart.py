@@ -1,7 +1,7 @@
 """Bounded end-to-end Earth checkpoint -> local refinement -> MPI continuation.
 
 At most 8232 base cells, one/two MPI ranks, 60 s startup and 30 s continuation.
-All generated data stays in a new work directory under workspace/TEMP.
+All generated data stays in a new work directory under workspace/Run.
 """
 import argparse
 import csv
@@ -9,6 +9,7 @@ import json
 import math
 import os
 from pathlib import Path
+from run_paths import BUILD_ROOT, checked_work_directory
 import subprocess
 import time
 
@@ -18,18 +19,14 @@ def write_config(path, values):
 
 
 def main():
-    repo = Path(__file__).resolve().parents[2]
-    workspace = repo.parent
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--work', type=Path, required=True)
-    ap.add_argument('--build', type=Path, default=workspace/'TEMP/mpcns_check/build')
+    ap.add_argument('--build', type=Path, default=BUILD_ROOT)
     ap.add_argument('--mpiexec', default='mpiexec')
     ap.add_argument('--spherical-snap', action='store_true', help='also move refined vertices radially; changes the geometry')
     ap.add_argument('--panel', type=int, choices=(3,5,7), default=5)
     args = ap.parse_args()
-    work = args.work.resolve()
-    if not work.is_relative_to(workspace/'TEMP') or work == workspace/'TEMP':
-        ap.error('--work must be a subdirectory of workspace/TEMP')
+    work = checked_work_directory(args.work, ap)
     if work.exists() and any(work.iterdir()):
         ap.error('choose a new empty work directory')
     work.mkdir(parents=True, exist_ok=True)

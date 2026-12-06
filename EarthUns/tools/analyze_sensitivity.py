@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from run_paths import checked_work_directory
 from analyze_convergence import analyze, axis_history, boundaries
 
 
@@ -16,9 +17,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('work', type=Path)
     args = ap.parse_args()
-    work = args.work.resolve()
-    if not work.is_relative_to(Path(__file__).resolve().parents[3]/'TEMP'):
-        ap.error('outputs must stay in workspace/TEMP')
+    work = checked_work_directory(args.work, ap)
     matrix = json.loads((work/'matrix.json').read_text())
     out = {'panel': matrix['panel'], 'runs': []}
     for case in matrix['runs']:

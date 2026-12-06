@@ -1,6 +1,6 @@
 """Sequential, bounded Earth smoke runs. Standard-library Python only.
 
-Copies input templates into workspace/TEMP; uses an already built executable.
+Copies input templates into workspace/Run; uses an already built executable.
 Never compiles, installs packages, or launches more than two MPI solver ranks.
 """
 from __future__ import annotations
@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from run_paths import BUILD_ROOT, RUN_ROOT, checked_work_directory
 import shutil
 import subprocess
 import time
@@ -15,17 +16,14 @@ import time
 
 def main() -> None:
     repo = Path(__file__).resolve().parents[2]
-    workspace = repo.parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build", type=Path, default=workspace / "TEMP/mpcns_check/build")
-    parser.add_argument("--work", type=Path, default=workspace / "TEMP/earth_smoke")
+    parser.add_argument("--build", type=Path, default=BUILD_ROOT)
+    parser.add_argument("--work", type=Path, default=RUN_ROOT / "earth_smoke")
     parser.add_argument("--ranks", type=int, choices=(1, 2), default=1)
     parser.add_argument("--mpiexec", default="mpiexec")
     parser.add_argument("--case", choices=("northward", "southward", "both"), default="both")
     args = parser.parse_args()
-    work = args.work.resolve()
-    if not work.is_relative_to((workspace / "TEMP").resolve()) or work == (workspace / "TEMP").resolve():
-        parser.error("--work must be a subdirectory of this workspace's TEMP directory")
+    work = checked_work_directory(args.work, parser)
     build = args.build.resolve()
     suffix = ".exe" if os.name == "nt" else ""
     pre, solver = build / ("Preprocess/mpcns_pre" + suffix), build / ("EarthUns/EarthUns" + suffix)
@@ -34,7 +32,7 @@ def main() -> None:
     if args.ranks == 2 and not shutil.which(args.mpiexec):
         parser.error("--mpiexec is required for two ranks")
     if work.exists() and any(work.iterdir()):
-        parser.error("--work must be empty; choose a new TEMP subdirectory to preserve earlier results")
+        parser.error("--work must be empty; choose a new Run subdirectory to preserve earlier results")
     work.mkdir(parents=True, exist_ok=True)
     (work / "tmp").mkdir(exist_ok=True)
     (work / "logs").mkdir(exist_ok=True)

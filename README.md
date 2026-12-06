@@ -10,6 +10,12 @@ cd /path/to/work/CASE/01_Meshgen && ./mpcns_pre          # then 02_MercuryRun: .
 ```
 Each step folder holds the program, a `config.yml` (paths, ranks) and the parameter files by kind (`mesh/partition/refine/physics/numerics/run.txt`); the solver starts MPI itself.  Which parameter lives where: [case_template/README.md](case_template/README.md) (templates = the only copy of the input files).
 
+## Source, build and run directories
+
+Keep the checkout as downloaded from Git. Build in `build/` (git-ignored), and keep generated cases, meshes, checkpoints, plots and logs in a sibling `../Run/` directory. `EarthUns/cases/`, `case_template/` and `tests/` contain versioned templates and test source; copy templates to a run directory before executing them. `Run/` inside this repository contains only a historical layout note.
+
+From the repository directory, use `cmake -S . -B build`, then `cmake --build build --parallel 1`. Earth Python runners default to this build and accept `--work ../Run/<new-case>`; the former sibling `../TEMP/` location remains accepted for historical runs. Use `python -B` to keep bytecode caches out of the source tree. Example: `python -B EarthUns/tools/run_smoke.py --work ../Run/earth_smoke --ranks 1`.
+
 ## Windows
 * **Recommended: WSL2** (Ubuntu): `sudo apt install build-essential cmake openmpi-bin libopenmpi-dev`, then exactly the Linux steps (`./install.sh ~/work Mercury`).  Keep the CASE inside the WSL file system (fast I/O); Windows reaches it as `\\wsl$\Ubuntu\home\<you>\work\CASE`, ParaView for Windows opens `DATA/solution.pvd` from there.
 * **Native Windows**: MinGW-w64 13.1 + MS-MPI runtime/SDK was tested on 2026-12-05: the full Release build, serial tests, direct 1/2-rank MPI tests and reduced Mercury/Mars/Lunar cases passed. MSVC was not tested. Known issues remain in MPI self-launch argument quoting, OpenMPI-specific CTest flags, the preprocessor's command-line `nproc` alias and runtime packaging (`libwinpthread-1.dll` is still required by this MinGW build). The installation scripts and original case defaults also need explicit resource limits. See [Windows validation and required changes](docs/WindowsRun.md) for bounded commands and workarounds; do not run the original defaults unchanged on a constrained machine.

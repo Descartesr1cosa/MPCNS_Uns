@@ -10,6 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
+from run_paths import checked_work_directory
 import struct
 import xml.etree.ElementTree as ET
 
@@ -93,10 +94,7 @@ def main() -> None:
     parser.add_argument("--compare", type=Path, help="second partitioned run, containing northward/")
     parser.add_argument("--plots", action="store_true", help="requires existing matplotlib; installs nothing")
     args = parser.parse_args()
-    work = args.work.resolve()
-    workspace = Path(__file__).resolve().parents[3]
-    if not work.is_relative_to((workspace / "TEMP").resolve()):
-        parser.error("output is restricted to this workspace's TEMP directory")
+    work = checked_work_directory(args.work, parser)
     report = {"status": "startup verification only; no steady magnetopause measurement",
               "references": {
                   "upstream": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2023JA031718",

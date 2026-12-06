@@ -1,6 +1,6 @@
 """Assess bounded Earth runs without mistaking startup fronts for boundaries.
 
-Standard library analysis; optional matplotlib plots. Outputs stay inside TEMP.
+Standard library analysis; optional matplotlib plots. Outputs stay inside Run.
 Empirical distances are computed independently, never used to select peaks.
 """
 from __future__ import annotations
@@ -10,6 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
+from run_paths import checked_work_directory
 
 FIELDS = ("rho", "p", "u", "b")
 SOURCES = {
@@ -338,10 +339,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("work", type=Path); ap.add_argument("--plots", action="store_true")
     args = ap.parse_args()
-    work = args.work.resolve()
-    workspace = Path(__file__).resolve().parents[3]
-    if not work.is_relative_to((workspace/"TEMP").resolve()):
-        ap.error("analysis output must be inside workspace/TEMP")
+    work = checked_work_directory(args.work, ap)
     result = analyze(work, args.plots)
     print((work/"analysis.md").read_text(encoding="utf-8"))
 

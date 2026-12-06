@@ -165,34 +165,34 @@ F_{E_1}=(E_1+p+p_m)u_n-(\mathbf u\cdot\mathbf b)B_n,
 
 ## 6. 有限资源下复现
 
-在工作目录 `Dev` 中，使用已安装的 CMake/编译器/Python。构建及全部工作数据放 `TEMP`，编译 `-j1`；不要运行旧模板的默认多进程配置。
+在工作目录 `Dev` 中，使用已安装的 CMake/编译器/Python。构建放 `MPCNS_Uns/build`，全部工作数据放仓库外的 `Run`，编译 `-j1`；不要运行旧模板的默认多进程配置。
 
 ```powershell
 $env:PATH = 'D:\mingw64\bin;' + $env:PATH
-$env:TEMP = "$PWD\TEMP\earth_dev\tmp"
+$env:TEMP = "$PWD\Run\_tmp"
 $env:TMP = $env:TEMP
 $env:OMP_NUM_THREADS = '1'
 $env:OPENBLAS_NUM_THREADS = '1'
 $env:MKL_NUM_THREADS = '1'
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 
-cmake -S MPCNS_Uns -B TEMP/mpcns_check/build -G Ninja `
+cmake -S MPCNS_Uns -B MPCNS_Uns/build -G Ninja `
   -DCMAKE_CXX_COMPILER=D:/mingw64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release `
   -DUNS_BUILD_TESTS=ON -DUNS_ENABLE_PETSC=OFF
 if ($LASTEXITCODE) { throw 'configure failed' }
-cmake --build TEMP/mpcns_check/build --target EarthUns test_earth test_earth_restart test_earth_nonconformal_positivity test_io test_refine_spec test_refine_mesh mpcns_pre --parallel 1
+cmake --build MPCNS_Uns/build --target EarthUns test_earth test_earth_restart test_earth_nonconformal_positivity test_io test_refine_spec test_refine_mesh mpcns_pre --parallel 1
 if ($LASTEXITCODE) { throw 'build failed' }
-ctest --test-dir TEMP/mpcns_check/build -R '^(test_earth.*|test_io|test_refine_spec|test_refine_mesh)$' -j1 --output-on-failure
+ctest --test-dir MPCNS_Uns/build -R '^(test_earth.*|test_io|test_refine_spec|test_refine_mesh)$' -j1 --output-on-failure
 if ($LASTEXITCODE) { throw 'tests failed' }
 
 & D:/Python/python.exe -B MPCNS_Uns/EarthUns/tools/run_smoke.py `
-  --work TEMP/earth_smoke_new --ranks 1
+  --work Run/earth_smoke_new --ranks 1
 if ($LASTEXITCODE) { throw 'case failed' }
-& D:/Python/python.exe -B MPCNS_Uns/EarthUns/tools/analyze_smoke.py TEMP/earth_smoke_new
+& D:/Python/python.exe -B MPCNS_Uns/EarthUns/tools/analyze_smoke.py Run/earth_smoke_new
 if ($LASTEXITCODE) { throw 'analysis failed' }
 ```
 
-runner 要求工作子目录为空；默认两个工况顺序运行，每个固定 2100 单元、最多 300 步。`--ranks 2 --mpiexec 'C:/Program Files/Microsoft MPI/Bin/mpiexec.exe'` 可做两分区运行。不要同时启动多个 runner。绘图可为分析命令加 `--plots`，使用已有 matplotlib，缓存也写入 `TEMP`；不绘图时仅依赖 Python 标准库。
+runner 要求工作子目录为空；默认两个工况顺序运行，每个固定 2100 单元、最多 300 步。`--ranks 2 --mpiexec 'C:/Program Files/Microsoft MPI/Bin/mpiexec.exe'` 可做两分区运行。不要同时启动多个 runner。绘图可为分析命令加 `--plots`，使用已有 matplotlib，缓存也写入算例目录；不绘图时仅依赖 Python 标准库。
 
 小规模网格试验使用独立的 `tools/run_convergence.py` 和 `tools/analyze_convergence.py`，最新复现命令见 [EarthStructure.md](../docs/EarthStructure.md)。用 `--method muscl --solar-wind-boundary` 选择守恒组合，再通过 `--density-power 6 --riemann hybrid` 选择最新实验参数；runner 默认 legacy 保留旧基线。最多 648/3000/8232 单元、12000 步、1200 物理秒，每组墙钟默认 60 秒、最多 120 秒，固定时间采样，逐个网格运行。`run_sensitivity.py` 顺序检查初态、内边界和耗散，`analyze_sensitivity.py` 只比较共同物理时刻。诊断版本 3 先逐个筛选压力支持且与激波括区分离的电流峰，再排序；候选仍须独立磁拓扑核对。`test_convergence.py` 和 `test_topology.py` 覆盖误识别场景。拓扑工具使用 NumPy/SciPy；不绘图的其他分析仅用标准库。
 

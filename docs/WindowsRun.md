@@ -1,5 +1,7 @@
 # Windows 原生运行验证与修改清单
 
+2026-12-06 目录整理：当前源码目录只保留 Git 文件及未跟踪的 `build/`；算例、输出和历史验证记录统一放在仓库外 `../Run/`。以下历史 `TEMP/earth_*`、`TEMP/mpcns_check` 路径已迁移为同名 `Run/` 路径；旧 build 随记录归档，当前程序重新构建于仓库 `build/`。最新运行入口见根 README。
+
 2026-12-06 补充：已将云端验证过的内部非共形 CT 修复回收至本地主仓库，用现有 MinGW/MS-MPI 重新构建 Windows 程序，11/11 Earth、重启和加密回归通过（顺序执行，38.85 s）。包含新增低 beta 非共形 Alfvén 波的单/双进程测试。日志位于工作区 `TEMP/earth_cloud_sync_20261206/local_build.log` 与 `local_ctest.log`，实现和云端 180 s 证据见 [EarthNonconformalCT.md](EarthNonconformalCT.md)。以下关于其他模型的 Windows 启动/打包问题仍是历史记录，不因本次同步自动解决。
 
 记录日期：2026-12-05。环境：Windows x64、MinGW-w64 13.1.0（UCRT/POSIX/SEH）、CMake 3.27.0-rc4、Ninja 1.11.1、MS-MPI 运行库和 SDK。`msmpi.dll` 文件版本为 `10.1.12498.52`。工作目录为 `E:/2_ClassFiles/x2026/2026Autumn/Dev`。

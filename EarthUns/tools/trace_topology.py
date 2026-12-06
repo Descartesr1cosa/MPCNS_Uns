@@ -10,6 +10,7 @@ import csv
 import json
 import os
 from pathlib import Path
+from run_paths import checked_work_directory
 for key in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
     os.environ[key] = '1'
 import numpy as np
@@ -78,9 +79,7 @@ def main():
     ap.add_argument('--panel', type=int, choices=(3,5,7), default=5)
     ap.add_argument('--plots', action='store_true')
     args = ap.parse_args()
-    work = args.work.resolve()
-    if not work.is_relative_to(Path(__file__).resolve().parents[3]/'TEMP'):
-        ap.error('output must stay under workspace/TEMP')
+    work = checked_work_directory(args.work, ap)
     folder = work/f'n{args.panel}'
     rows = []
     for path in sorted((folder/'solution').glob('cells_final_r*.csv')):
