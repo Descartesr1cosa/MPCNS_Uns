@@ -1,4 +1,5 @@
 # Step 2 (Lunar): coarse run.   Run:  ./LunarUns
+# Windows 6-rank setup, IMF step, restart and plots: LunarUns/docs/RunLunar.md in the source repository.
 # config.yml = WHERE things are and HOW MANY ranks.  Everything numerical is in the txt files below (each key lives in exactly one).
 task: run
 geometry_dir: ../01_Meshgen/geometry   # mesh written by step 1

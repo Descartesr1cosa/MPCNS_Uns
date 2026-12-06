@@ -10,6 +10,8 @@ cd /path/to/work/CASE/01_Meshgen && ./mpcns_pre          # then 02_MercuryRun: .
 ```
 Each step folder holds the program, a `config.yml` (paths, ranks) and the parameter files by kind (`mesh/partition/refine/physics/numerics/run.txt`); the solver starts MPI itself.  Which parameter lives where: [case_template/README.md](case_template/README.md) (templates = the only copy of the input files).
 
+Lunar on this Windows workstation: [6-rank coarse-grid run, restart and plotting guide](LunarUns/docs/RunLunar.md). It distinguishes the reproducible local baseline from the still-unresolved reference-model conductivity and timing differences.
+
 ## Source, build and run directories
 
 Keep the checkout as downloaded from Git. Build in `build/` (git-ignored), and keep generated cases, meshes, checkpoints, plots and logs in a sibling `../Run/` directory. `EarthUns/cases/`, `case_template/` and `tests/` contain versioned templates and test source; copy templates to a run directory before executing them. `Run/` inside this repository contains only a historical layout note.

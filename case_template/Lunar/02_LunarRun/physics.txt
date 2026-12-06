@@ -40,7 +40,9 @@ string sw2_B_nT           0.0 0.0 12.0   // IMF after the change [nT]
 
 //--- lunar interior: electrical conductivity sigma(r) [S/m] at the radii r [R_L] (ascending)
 //    r <= 0.02: sigma(0.02);  segments up to lunar_sigma_log_r_max: linear in log(sigma);  above: linear in sigma (0.85 -> 0.97);  r >= 0.97: 0
-//    The 0.97 entry of the source table is "inf" resistivity = insulating crust, written here as sigma = 0.
+//    Historical LOCAL BASELINE: sigma(0.97)=0 is an insulating outer layer, NOT the meaning of the source table's Conductivity=inf.
+//    The source inf means infinite conductivity; its interpolation / surface treatment remains unresolved. Do not write inf into this parser.
+//    See LunarUns/docs/RunLunar.md. This template is not a complete reproduction of the reference model; finite values below are unchanged.
 //    eta_nd = 1 / (mu0 sigma U_ref L_ref), capped at lunar_eta_cap (sigma = 0 -> cap) = the insulator stand-in.  Cap 1000 <=> sigma_floor = 1.15e-9 S/m.
 //    Coarse-mesh test (docs/Lunar.md): crust field |B - B_imf|/B_imf = 0.39 / 0.21 / 0.18 / 0.18 for cap 10 / 100 / 1000 / 1e4, wall time 25 / 31 / 50 / 87 s.
 bool   lunar_resistive    1              // 0: perfectly conducting Moon (surface E = 0), only for comparison

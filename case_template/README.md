@@ -3,6 +3,8 @@
 Created by `./install.sh <work-dir> [Mercury|Mars|Lunar]` (or `cmake --install build --prefix <work-dir>`): one model per CASE.
 Every step is a numbered folder: **enter it, check `config.yml` and the `*.txt`, run the one program in it.**
 
+For the Lunar IMF-step case on Windows, use the [dedicated 6-rank guide](../LunarUns/docs/RunLunar.md); it sets the coarse mesh and process count explicitly and explains the unresolved conductivity difference from the reference figure.
+
 ```
 Mercury:  01_Meshgen ./mpcns_pre  ->  02_MercuryRun ./MercuryUns  ->  03_MercuryRefine ./mpcns_pre  ->  04_MercuryRunFine ./MercuryUns
 Mars:     01_Meshgen ./mpcns_pre  ->  02_MarsRun ./MarsUns
