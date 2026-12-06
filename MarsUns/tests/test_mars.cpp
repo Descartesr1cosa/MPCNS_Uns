@@ -3,6 +3,8 @@
 //     the physical sources (hydrogen corona collisions / photo-ionisation); div B stays at round-off
 //  B  crustal dipole background: B_add = d1(A.dl) is divergence free and matches the analytic dipole field
 //  C  point-implicit sources: stiff ion-neutral drag / thermal relaxation / gyration stay bounded with dt far above the explicit limits
+//  D  gyration handedness: the Cartesian Lorentz equation, parallel velocity and momentum for both field signs and oblique fields
+//  E  chemistry floors: round-off in an active constraint must not stall the coupled Newton step
 #include <mpi.h>
 
 #include <cmath>
@@ -237,6 +239,168 @@ void test_stiff(MPI_Comm comm, int rank, int np)
         CHECK(gv < 20.0);
     }
 }
+// ------------------------------------------------------------------------------------------------ D
+void test_gyration_direction(MPI_Comm comm, int rank, int np)
+{
+    Params p = base_params();
+    p.set_override("is_Hall_Efield=0");
+    p.set_override("bc_default=outflow");
+    const Mesh box = box_mesh(30.0, 0.5, 2);
+    const LocalMesh lm = local_of(box, np, rank);
+    const CellComplex &cx = lm.mesh.cx;
+    const Geometry geo = compute_geometry(lm.mesh);
+    const Vec3 fields[] = {{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0},
+                           {0.3, -0.4, 0.5}, {-0.3, 0.4, -0.5}, {0, 0, 0}};
+    double errors[3] = {}; // Lorentz residual, mass momentum, parallel velocity
+    for (const Vec3 &b : fields)
+    {
+        MarsParams prm = MarsParams::from_params(p);
+        prm.sw_B = prm.cfg.B_imf = b;
+        MarsSolver solver(comm, lm, prm);
+        solver.initialize();
+        const MARS::AtmosphereModel atmosphere(prm.atm);
+        double rho[NS], number[NS], ntot = 0;
+        Vec3 v0[NS], up0, momentum0;
+        for (int s = 0; s < NS; ++s)
+        {
+            number[s] = 0.4 + 0.1 * s;
+            rho[s] = number[s] * MARS::ParticleMass[s] * prm.n / prm.rho_ref;
+            v0[s] = {s == MARS::H ? 2.0 : -0.1 * s, 0.03 * s * s, 0.15 * (s % 3) - 0.4};
+            up0 += number[s] * v0[s];
+            momentum0 += rho[s] * v0[s];
+            ntot += number[s];
+        }
+        up0 = (1.0 / ntot) * up0;
+        for (double dt : {1e-4, 0.1, 50.0})
+        {
+            for (Id c = 0; c < cx.n_cells(); ++c)
+                for (int s = 0; s < NS; ++s)
+                {
+                    double *u = &solver.U_mutable(s)[5 * c];
+                    u[0] = rho[s];
+                    u[1] = rho[s] * v0[s].x; u[2] = rho[s] * v0[s].y; u[3] = rho[s] * v0[s].z;
+                    u[4] = 10.0 + 0.5 * rho[s] * dot(v0[s], v0[s]);
+                }
+            solver.apply_implicit_sources(dt);
+            for (Id c = 0; c < cx.ent[3].n_owned; ++c)
+            {
+                // The H corona remains nonzero even far away. Undo its backward-Euler
+                // drag to inspect the preceding gyration step; thermal relaxation does not change momentum.
+                const double altitude = (prm.L * norm(geo.cell_center[c]) - prm.atm.mars_radius_m) * 1e-3;
+                const auto neutral = atmosphere.NeutralDensity(altitude);
+                double collision = 0;
+                for (std::size_t n = 0; n < MARS::NumReactiveNeutral; ++n) collision += neutral[n] * 2e-10;
+                const double undo_drag = 1.0 + prm.time_ref * collision * dt;
+                Vec3 v1[NS], up1, momentum1;
+                for (int s = 0; s < NS; ++s)
+                {
+                    const double *u = &solver.U(s)[5 * c];
+                    v1[s] = (undo_drag / u[0]) * Vec3(u[1], u[2], u[3]);
+                    up1 += number[s] * v1[s];
+                    momentum1 += rho[s] * v1[s];
+                }
+                up1 = (1.0 / ntot) * up1;
+                errors[1] = std::max(errors[1], norm(momentum1 - momentum0) / (1.0 + norm(momentum0)));
+                for (int s = 0; s < NS; ++s)
+                {
+                    // Independent Cartesian equation: dv/dt = (q/m) (v-u+) x B.
+                    // This catches a reversed rotation even when momentum and speed are preserved.
+                    const double half_step = 0.5 * dt * prm.q * prm.B * prm.L / (MARS::ParticleMass[s] * prm.U);
+                    const Vec3 expected = half_step * cross((v0[s] - up0) + (v1[s] - up1), b);
+                    const Vec3 change = v1[s] - v0[s];
+                    CHECK(std::isfinite(norm(change)) && std::isfinite(norm(expected)));
+                    errors[0] = std::max(errors[0], norm(change - expected) / (1.0 + norm(change) + norm(expected)));
+                    if (norm(b) > 0)
+                        errors[2] = std::max(errors[2], std::abs(dot(change, b)) / (norm(b) * (1.0 + norm(v0[s]))));
+                }
+                // H+ starts faster in +x than the number-weighted mean: +Bz bends it toward -y.
+                if (dt == 1e-4 && b.x == 0 && b.y == 0 && b.z != 0)
+                    CHECK(b.z * (v1[MARS::H].y - v0[MARS::H].y) < 0);
+            }
+        }
+    }
+    double global[3];
+    MPI_Allreduce(errors, global, 3, MPI_DOUBLE, MPI_MAX, comm);
+    if (rank == 0) std::printf("[D gyration direction, np=%d] Cartesian Lorentz residual %.2e, momentum error %.2e, parallel change %.2e\n",
+                               np, global[0], global[1], global[2]);
+    CHECK(global[0] < 1e-10);
+    CHECK(global[1] < 1e-11);
+    CHECK(global[2] < 1e-11);
+}
+// ------------------------------------------------------------------------------------------------ E
+void test_chemistry_floor(int rank)
+{
+    // Captured just before chemistry at step 18, cell gid 1944 of the six-rank
+    // crustal case. Ar/C/N2/N reach their floors; tiny input changes used to
+    // switch the solver between a full step and fallback substeps.
+    MARS::ChemistryInput input;
+    input.neutral_cm3 = {1.8e10, 3900175618025.9893, 1.93e10, 349, 205101.00359322055,
+                         2.32e10, 4.5e6, 1.04e6, 4883291743.2281761, 1.03e9, 4883274362.8925238, 17380.335652794241};
+    input.ion_cm3 = {1.3944635746450416e-11, 1.9899108406551426e-8, 5.7254223543566047e-11,
+                     4.1415617417892183e-11, 3.1165784479479024, 4.3875307824037759e-11,
+                     3.6214433383472864e-11, 0.0003568475748793784, 0.0010262478900626348, 0.44878027431070527};
+    input.ion_temperature_K = {327896.19013223069, 475615.37433054391, 356782.45512109518,
+                               324234.93218053004, 8354163.360795266, 298256.83139342885,
+                               325456.00395929307, 185.04584478514806, 186.3870991088499, 185.03712443010153};
+    input.electron_temperature_K = 7299796.8654226232;
+    const std::array<double, MARS::NumSpecies> floor = {
+        9.9957204946506965e-12, 9.0876402636412463e-12, 1.4281135817448691e-11, 3.3327427339164011e-11,
+        3.9702069747133214e-10, 1.4281135817448691e-11, 2.8556131851656866e-11, 1.3329633290578742e-11,
+        2.4989301236626733e-11, 1.2494650618313367e-11};
+    constexpr double dt = 0.004057283626406347;
+    auto check_balance = [&](const MARS::ChemistryInput &before, double step, const MARS::PointImplicitChemistryResult &result) {
+        CHECK(result.converged);
+        auto after = before;
+        after.ion_cm3 = result.ion_cm3;
+        const auto rates = MARS::EvaluateChemistry(after);
+        double residual = 0;
+        for (int s = 0; s < NS; ++s)
+        {
+            const double n = result.ion_cm3[s];
+            CHECK(std::isfinite(n) && n >= floor[s]);
+            const double balance = n - before.ion_cm3[s] - step * (rates.production_cm3_s[s] - rates.loss_cm3_s[s]);
+            // A floor may supply the deficit of a destruction-dominated species;
+            // every free species must satisfy the physical backward-Euler balance.
+            const double violation = n <= floor[s] * (1.0 + 1e-12) ? std::max(0.0, -balance) : std::abs(balance);
+            CHECK(std::isfinite(balance));
+            residual = std::max(residual, violation / (1.0 + n + before.ion_cm3[s]));
+        }
+        CHECK(residual < 1e-8);
+        return residual;
+    };
+    const auto reference = MARS::SolvePointImplicitChemistry(input, dt, floor, 16, 1e-8);
+    double worst = check_balance(input, dt, reference), sensitivity = 0;
+    for (double epsilon : {-1e-12, 1e-12})
+    {
+        auto perturbed = input;
+        for (int s = 0; s < NS; ++s)
+        {
+            perturbed.ion_cm3[s] *= 1.0 + (s % 2 ? -epsilon : epsilon);
+            perturbed.ion_temperature_K[s] *= 1.0 + epsilon;
+        }
+        perturbed.electron_temperature_K *= 1.0 + epsilon;
+        const auto result = MARS::SolvePointImplicitChemistry(perturbed, dt, floor, 16, 1e-8);
+        worst = std::max(worst, check_balance(perturbed, dt, result));
+        for (int s : {MARS::Ar, MARS::C, MARS::N2, MARS::N})
+            CHECK(std::abs(result.ion_cm3[s] - floor[s]) <= 1e-12 * floor[s]);
+        for (int s : {MARS::H, MARS::O2})
+            sensitivity = std::max(sensitivity, std::abs(result.ion_cm3[s] - reference.ion_cm3[s]) / (1.0 + reference.ion_cm3[s]));
+    }
+    CHECK(sensitivity < 1e-8);
+
+    // A density floor is an inequality, not a permanently fixed concentration:
+    // positive photo-production must release a species that starts on the floor.
+    MARS::ChemistryInput illuminated;
+    illuminated.ion_cm3 = floor;
+    illuminated.ion_temperature_K.fill(300.0);
+    illuminated.electron_temperature_K = 300.0;
+    illuminated.photo_cm3_s[MARS::Ar] = 1.0;
+    const auto released = MARS::SolvePointImplicitChemistry(illuminated, 1.0, floor, 16, 1e-8);
+    worst = std::max(worst, check_balance(illuminated, 1.0, released));
+    CHECK(released.ion_cm3[MARS::Ar] > 0.9);
+    if (rank == 0) std::printf("[E chemistry floors] full-step balance %.2e, perturbation sensitivity %.2e, released Ar+ %.3e\n",
+                               worst, sensitivity, released.ion_cm3[MARS::Ar]);
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -248,6 +412,8 @@ int main(int argc, char **argv)
     test_freestream(MPI_COMM_WORLD, rank, np);
     test_dipole(MPI_COMM_WORLD, rank, np);
     test_stiff(MPI_COMM_WORLD, rank, np);
+    test_gyration_direction(MPI_COMM_WORLD, rank, np);
+    test_chemistry_floor(rank);
     int fails = g_failures, all = 0;
     MPI_Allreduce(&fails, &all, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
     if (rank == 0) std::printf("%s\n", all ? "TEST FAILED" : "TEST PASSED");

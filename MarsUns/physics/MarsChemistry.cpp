@@ -244,6 +244,13 @@ PointImplicitChemistryResult SolvePointImplicitChemistry(
         for(std::size_t s=0;s<NumSpecies;++s) rhs[s]=-residual[s];
         if(!SolveDenseSystem(jacobian,rhs,delta)) return result;
 
+        // Active rows impose delta_s = floor_s - y_s exactly. Pivoted elimination
+        // can leave a tiny negative round-off increment at y_s == floor_s;
+        // treating it as a free step would set alpha to zero and falsely stall
+        // Newton, making otherwise equivalent inputs take different substeps.
+        for(std::size_t s=0;s<NumSpecies;++s)
+            if(active[s]) delta[s]=density_floor_cm3[s]-result.ion_cm3[s];
+
         double alpha=1.0;
         for(std::size_t s=0;s<NumSpecies;++s)
             if(delta[s]<0.0)

@@ -7,7 +7,7 @@
 //
 //   resistive:  M = diag(eta_e / star1_e)  (Mercury interior window), d1^T S2 Phi = current flux through the dual face of e
 //   Hall:       H(Phi)_e = sum_c w_{e,c} taper(r_c) alpha_c (J_c[Phi] x B0_c) . t_e ,   alpha_c = hall_coef / n_e,eff,c
-//               B0 = total cell field at t^n is frozen (linearised Hall: B^{n+1} x J^{n+1} -> B^n x J^{n+1}); J_c[Phi] is the Gauss curl of the
+//               B0 = total cell field at t^n is frozen (linearised Hall: J^{n+1} x B^{n+1} -> J^{n+1} x B^n); J_c[Phi] is the Gauss curl of the
 //               cell field reconstructed from Phi.  This is the standard semi-implicit Hall treatment: unconditionally stable for whistlers.
 //               The weights w_{e,c} are the dual-face shares of the cells at the edge, valid for any edge valence, and the edge sum goes through the
 //               same owner reduction as every other EMF.

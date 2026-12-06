@@ -463,19 +463,20 @@ void MarsSolver::implicit_sources_(double dt)
                 al[s] = cd(0.0, prm_.q * prm_.B * prm_.L / (MARS::ParticleMass[s] * prm_.U) * Bm * dt * 0.5); // i alpha_s / 2
                 Z0 += (nrel[s] / ntot) * z[s];
             }
-            // dz/dt = -i Omega (z - Z): the CN coefficient is a = -i alpha / 2 (al holds +i alpha / 2)
+            // e2 = k x e1 makes (e1,e2,k) right-handed, so (v-u+) x B gives dz/dt = -i Omega (z-Z).
+            // CN: (1+a) z' = (1-a) z + a (Z0+Z'), with a = +i Omega dt/2 (the implicit term moves left).
             cd Pn = 0, Qn = 0;
             for (int s = 0; s < NS; ++s)
             {
                 const double chi = nrel[s] / ntot;
-                const cd a = -al[s];
+                const cd a = al[s];
                 Pn += chi * (z[s] * (1.0 - a) + a * Z0) / (1.0 + a);
                 Qn += chi * a / (1.0 + a);
             }
             const cd Zn = Pn / (1.0 - Qn);
             for (int s = 0; s < NS; ++s)
             {
-                const cd a = -al[s];
+                const cd a = al[s];
                 const cd zn = (z[s] * (1.0 - a) + a * (Z0 + Zn)) / (1.0 + a);
                 double *u = &U_[s][5 * i];
                 const double rho = std::max(u[0], prm_.rho_floor);
