@@ -802,11 +802,12 @@ void EarthSolver::collective_io_(const std::function<void()> &action)
     MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm_);
     if (bad) throw std::runtime_error(error.empty()?"Earth I/O failed on another MPI rank":error);
 }
-std::vector<double> EarthSolver::current_() const
+std::vector<double> EarthSolver::current_()
 {
     std::vector<double> b(3*b_.size()),j(b.size());
     for (std::size_t c=0;c<b_.size();++c) {b[3*c]=b_[c].x;b[3*c+1]=b_[c].y;b[3*c+2]=b_[c].z;}
-    mhd::cell_current(lm_,geo_,b.data(),j.data()); // curl B0 = 0 analytically
+    mhd::CellCurrent current(lm_,geo_);
+    current.apply(ex_,b.data(),j.data()); // curl B0 = 0 analytically
     for (auto &v:j) v*=p_.field_ref()*1e9/(1.25663706212e-6*p_.L); // nA/m^2
     return j;
 }

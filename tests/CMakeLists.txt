@@ -11,6 +11,19 @@ uns_add_test(test_distribute uns_parallel uns_partition uns_generate uns_geometr
 uns_add_test(test_partition_grouped uns_partition uns_generate uns_geometry uns_complex)
 uns_add_test(test_io uns_io uns_parallel uns_partition uns_generate uns_geometry uns_complex)
 
+if(TARGET mhd_common)
+  add_executable(test_cell_current test_cell_current.cpp)
+  uns_target_defaults(test_cell_current)
+  target_include_directories(test_cell_current PRIVATE ${PROJECT_SOURCE_DIR}/Common)
+  target_link_libraries(test_cell_current PRIVATE mhd_common uns_refine uns_partition uns_generate)
+  foreach(n 1 6)
+    add_test(NAME test_cell_current_np${n}
+             COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${n}
+                     ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_cell_current> ${MPIEXEC_POSTFLAGS})
+    set_tests_properties(test_cell_current_np${n} PROPERTIES PROCESSORS ${n})
+  endforeach()
+endif()
+
 if(TARGET mercury_core)
   add_executable(test_implicit_induction test_implicit_induction.cpp)
   uns_target_defaults(test_implicit_induction)

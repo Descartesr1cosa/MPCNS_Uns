@@ -9,7 +9,7 @@ namespace mhd
 using namespace uns;
 
 ImplicitInduction::ImplicitInduction(const LocalMesh &lm, const Geometry &geo, comm::Exchanger &ex, const Config &cfg)
-    : lm_(lm), geo_(geo), ex_(ex), resistive_(cfg.resistive && cfg.sc.inver_Rem > 0), hall_(cfg.hall && cfg.sc.hall_coef > 0), ideal_(cfg.implicit_ideal), ideal_prm_(cfg.ideal), rtol_(cfg.ind_rtol),
+    : lm_(lm), geo_(geo), ex_(ex), current_(lm, geo), resistive_(cfg.resistive && cfg.sc.inver_Rem > 0), hall_(cfg.hall && cfg.sc.hall_coef > 0), ideal_(cfg.implicit_ideal), ideal_prm_(cfg.ideal), rtol_(cfg.ind_rtol),
       max_it_(cfg.ind_max_it), restart_(std::max(2, cfg.ind_restart)), use_ilu_(cfg.ind_ilu), shift_(cfg.ind_ilu_shift)
 {
     const CellComplex &cx = lm.mesh.cx;
@@ -157,6 +157,9 @@ void ImplicitInduction::apply_F(const double *phi, double *out)
             }
             bcell_[3 * c] = b.x; bcell_[3 * c + 1] = b.y; bcell_[3 * c + 2] = b.z;
         }
+    // The LS curl needs neighbouring cell values from their owners, including on
+    // the outer ghost layer where the locally reconstructed stencil can differ.
+    if (hall_) ex_.forward(Dim::Cell, bcell_.data(), 3);
     if (ideal_ && u_ideal_)
     {
         IdealInputs in;
@@ -167,23 +170,11 @@ void ImplicitInduction::apply_F(const double *phi, double *out)
     }
     if (hall_)
     {
+        current_.apply(ex_, bcell_.data(), jcell_.data());
         for (Id c = 0; c < no; ++c)
         {
             if (alpha_[c] == 0.0) continue;
-            Vec3 sum;
-            const Vec3 bc(bcell_[3 * c], bcell_[3 * c + 1], bcell_[3 * c + 2]);
-            for (auto k = cx.c2f.begin(c); k < cx.c2f.end(c); ++k)
-            {
-                const Id f = cx.c2f.idx[k];
-                Vec3 bf = bc;
-                if (cx.f2c.count(f) == 2)
-                {
-                    const Id o = cx.f2c.idx[cx.f2c.begin(f)] == c ? cx.f2c.idx[cx.f2c.begin(f) + 1] : cx.f2c.idx[cx.f2c.begin(f)];
-                    bf = 0.5 * (bc + Vec3(bcell_[3 * o], bcell_[3 * o + 1], bcell_[3 * o + 2]));
-                }
-                sum += cross(static_cast<double>(cx.c2f.sgn[k]) * geo_.face_area[f], bf);
-            }
-            const Vec3 J = (1.0 / geo_.cell_volume[c]) * sum;
+            const Vec3 J(jcell_[3 * c], jcell_[3 * c + 1], jcell_[3 * c + 2]);
             const Vec3 g = alpha_[c] * cross(J, Vec3(B0_[3 * c], B0_[3 * c + 1], B0_[3 * c + 2]));
             for (auto q = ce_ptr_[c]; q < ce_ptr_[c + 1]; ++q) part_[3 * static_cast<std::size_t>(ce_edge_[q]) + 1] += dot(g, ce_wt_[q]);
         }

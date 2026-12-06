@@ -120,6 +120,7 @@ private:
     AmbipolarEMF amb_;
     ResistiveSolver res_;
     ImplicitInduction ind_;
+    CellCurrent current_recon_;
     BoundaryInfo bc_;
     Stencil stencil_;
     std::vector<char> active_;

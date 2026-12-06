@@ -151,15 +151,36 @@ int main(int argc, char **argv)
     const Run a = evolve(MPI_COMM_WORLD, lm, 0.0025, T, 1e-10);
     const Run b = evolve(MPI_COMM_WORLD, lmf, 0.0025, T, 1e-10);
     const Run b2 = evolve(MPI_COMM_WORLD, lmf, 0.00125, T, 1e-10);
+    const Run b4 = evolve(MPI_COMM_WORLD, lmf, 0.000625, T, 1e-10);
     const double ea = l2_error(lm, a, T, MPI_COMM_WORLD), eb = l2_error(lmf, b, T, MPI_COMM_WORLD), eb2 = l2_error(lmf, b2, T, MPI_COMM_WORLD);
+    // With LS face reconstruction the spatial error is smaller; dt=0.0025 is
+    // already dominated by backward-Euler time error on the fine grid. Measure
+    // spatial convergence separately at a common smaller dt, without relaxing
+    // the convergence-order requirement below.
+    const Run sa = evolve(MPI_COMM_WORLD, lm, 0.00025, T, 1e-10);
+    const Run sb = evolve(MPI_COMM_WORLD, lmf, 0.00025, T, 1e-10);
+    const double esa = l2_error(lm, sa, T, MPI_COMM_WORLD), esb = l2_error(lmf, sb, T, MPI_COMM_WORLD);
     if (rank == 0)
-        std::printf("[whistler packet, np=%d] L2 error, h=0.08: %.3e ; h=0.04: %.3e (space order %.2f) ; dt 0.0025 -> 0.00125 on h=0.04: %.3e -> %.3e ; "
+        std::printf("[whistler packet, np=%d] L2 error, h=0.08: %.3e ; h=0.04: %.3e (mixed space/time ratio %.2f) ; dt 0.0025 -> 0.00125 on h=0.04: %.3e -> %.3e ; "
                     "GMRES %d it/step, div B %.1e\n", np, ea, eb, std::log2(ea / eb), eb, eb2, a.iters / a.steps, a.divb);
     CHECK(ea < 0.3);
-    CHECK(std::log2(ea / eb) > 1.2);   // converges with h (the observed order includes the first-order time error of the backward-Euler step)
+    if (rank == 0) std::printf("[spatial convergence, common dt=0.00025] h=0.08 %.3e -> h=0.04 %.3e, order %.2f\n", esa, esb, std::log2(esa / esb));
+    CHECK(std::log2(esa / esb) > 1.2);
     CHECK(eb2 < eb);                   // and the time error is smaller still on the finer step
+    CHECK(l2_error(lmf, b4, T, MPI_COMM_WORLD) < eb2);
+    double differences[2] = {0, 0};
+    for (Id f = 0; f < lmf.mesh.cx.ent[2].n_owned; ++f)
+    {
+        differences[0] += (b.Phi[f] - b2.Phi[f]) * (b.Phi[f] - b2.Phi[f]);
+        differences[1] += (b2.Phi[f] - b4.Phi[f]) * (b2.Phi[f] - b4.Phi[f]);
+    }
+    MPI_Allreduce(MPI_IN_PLACE, differences, 2, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    const double time_ratio = std::sqrt(differences[0] / differences[1]);
+    if (rank == 0) std::printf("[time self-convergence, h=0.04] dt=0.0025/0.00125/0.000625, difference ratio %.3f\n", time_ratio);
+    CHECK(time_ratio > 1.5 && time_ratio < 2.5);
     CHECK(a.divb < 1e-13 && b.divb < 1e-13 && b2.divb < 1e-13);
     CHECK(a.max_res < 1e-9);
+    CHECK(sa.max_res < 1e-9 && sb.max_res < 1e-9 && sa.divb < 1e-13 && sb.divb < 1e-13);
 
     // (2) unconditional stability and exact div B with a loose solver: dt = 40 x the explicit limit, rtol 1e-3
     const Run c = evolve(MPI_COMM_WORLD, lm, 0.1, 0.5, 1e-3);

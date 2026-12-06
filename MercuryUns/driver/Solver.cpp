@@ -34,7 +34,7 @@ void make_dir(const std::string &d)
 } // namespace
 
 Solver::Solver(MPI_Comm comm, const LocalMesh &lm, const Config &cfg)
-    : comm_(comm), lm_(lm), cfg_(cfg), geo_(compute_geometry(lm.mesh)), ex_(comm, lm), emf_(lm, geo_, ex_), amb_(lm, geo_), res_(lm, geo_, ex_, cfg), ind_(lm, geo_, ex_, cfg),
+    : comm_(comm), lm_(lm), cfg_(cfg), geo_(compute_geometry(lm.mesh)), ex_(comm, lm), emf_(lm, geo_, ex_), amb_(lm, geo_), res_(lm, geo_, ex_, cfg), ind_(lm, geo_, ex_, cfg), current_recon_(lm, geo_),
       bc_(BoundaryInfo::build(lm, geo_, cfg)), stencil_(lm, geo_, bc_), active_(active_faces(lm.mesh.cx))
 {
     MPI_Comm_rank(comm, &rank_);
@@ -120,7 +120,7 @@ void Solver::prepare(State &s)
         for (int a = 0; a < 3; ++a) uplus_[3 * c + a] = up[a];
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = s.Phi[f] + PhiAdd_[f];
-    cell_current(lm_, geo_, Bind_.data(), J_.data());
+    current_recon_.apply(ex_, Bind_.data(), J_.data());
     if (cfg_.ambipolar) electron_pressure_gradient(lm_, geo_, W_[0].data(), W_[1].data(), dpe_.data());
 }
 

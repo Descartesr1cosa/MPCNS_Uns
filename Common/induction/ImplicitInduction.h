@@ -8,15 +8,17 @@
 //   resistive:  M = diag(eta_e / star1_e)  (Mercury interior window), d1^T S2 Phi = current flux through the dual face of e
 //   Hall:       H(Phi)_e = sum_c w_{e,c} taper(r_c) alpha_c (J_c[Phi] x B0_c) . t_e ,   alpha_c = hall_coef / n_e,eff,c
 //               B0 = total cell field at t^n is frozen (linearised Hall: J^{n+1} x B^{n+1} -> J^{n+1} x B^n); J_c[Phi] is the Gauss curl of the
-//               cell field reconstructed from Phi.  This is the standard semi-implicit Hall treatment: unconditionally stable for whistlers.
+//               cell field reconstructed from Phi, using the same LS face reconstruction as the explicit current. Backward Euler removes the
+//               explicit whistler time-step limit; stability on a general mesh still depends on the spatial operator.
 //               The weights w_{e,c} are the dual-face shares of the cells at the edge, valid for any edge valence, and the edge sum goes through the
 //               same owner reduction as every other EMF.
 //   Substituting Phi^{n+1}:    (I + dt F d1) E = E_expl + F(Phi^n)
-// The operator is not symmetric (Hall part ~ skew) with spectrum in the right half plane: restarted GMRES, Jacobi preconditioner (right).
+// The operator is not symmetric (Hall part approximately skew): restarted GMRES with right preconditioning.
 // Dirichlet edges (imposed inflow EMF) are not unknowns.  Edges without implicit coupling are identity rows.
 #include <vector>
 
 #include "config/Config.h"
+#include "induction/Current.h"
 #include "induction/IdealEMF.h"
 #include "uns/comm/Exchanger.h"
 #include "uns/geometry/Geometry.h"
@@ -65,6 +67,7 @@ private:
     const uns::LocalMesh &lm_;
     const uns::Geometry &geo_;
     uns::comm::Exchanger &ex_;
+    CellCurrent current_;
     bool resistive_, hall_, ideal_ = false;
     IdealParams ideal_prm_;
     const double *u_ideal_ = nullptr;

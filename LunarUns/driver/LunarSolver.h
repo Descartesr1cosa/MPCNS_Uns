@@ -100,6 +100,7 @@ private:
     BoundaryInfo bc_;
     Stencil stencil_;
     ImplicitInduction ind_;
+    CellCurrent current_recon_;
     std::vector<char> active_;
     Prim fs_;
     GhostFn ghost_;

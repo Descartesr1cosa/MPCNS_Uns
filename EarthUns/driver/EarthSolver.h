@@ -104,7 +104,7 @@ private:
     void sync_energy_(const std::vector<Vec3> &b_fv, double &change, double &absolute_change);
     void sample_();
     void probe_(const std::vector<double>& du,const std::vector<double>& dphi,const std::vector<Vec3>& db_fv);
-    std::vector<double> current_() const;
+    std::vector<double> current_();
     bool admissible_();
     void log_(const Diagnostics &d);
     void collective_io_(const std::function<void()> &action);

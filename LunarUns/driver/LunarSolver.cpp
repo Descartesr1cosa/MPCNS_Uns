@@ -88,7 +88,7 @@ LunarParams LunarParams::from_params(const Params &pin)
 // ------------------------------------------------------------------------------------------------ construction
 LunarSolver::LunarSolver(MPI_Comm comm, const LocalMesh &lm, const LunarParams &prm)
     : comm_(comm), lm_(lm), prm_(prm), cfg_(prm.cfg), geo_(compute_geometry(lm.mesh)), ex_(comm, lm), emf_asm_(lm, geo_, ex_),
-      bc_(BoundaryInfo::build(lm, geo_, cfg_)), stencil_(lm, geo_, bc_), ind_(lm, geo_, ex_, cfg_), active_(active_faces(lm.mesh.cx))
+      bc_(BoundaryInfo::build(lm, geo_, cfg_)), stencil_(lm, geo_, bc_), ind_(lm, geo_, ex_, cfg_), current_recon_(lm, geo_), active_(active_faces(lm.mesh.cx))
 {
     MPI_Comm_rank(comm, &rank_);
     stencil_.set_rel_limit(cfg_.recon_rel_limit);
@@ -234,7 +234,7 @@ void LunarSolver::prepare()
         for (int a = 0; a < 3; ++a) { Bind_[3 * c + a] = b[a]; Btot_[3 * c + a] = b[a] + BaddCell_[3 * c + a]; }
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = Phi_[f] + PhiAdd_[f];
-    cell_current(lm_, geo_, Bind_.data(), J_.data());
+    current_recon_.apply(ex_, Bind_.data(), J_.data());
     // grad p_e (p_e = p of the single fluid, as LunarZ3) by Gauss' theorem with face-averaged pressure
     std::fill(dpe_.begin(), dpe_.end(), 0.0);
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)

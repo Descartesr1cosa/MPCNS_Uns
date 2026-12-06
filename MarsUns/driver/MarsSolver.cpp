@@ -113,7 +113,7 @@ MarsParams MarsParams::from_params(const Params &p)
 // ------------------------------------------------------------------------------------------------ construction
 MarsSolver::MarsSolver(MPI_Comm comm, const LocalMesh &lm, const MarsParams &prm)
     : comm_(comm), lm_(lm), prm_(prm), cfg_(prm.cfg), geo_(compute_geometry(lm.mesh)), ex_(comm, lm), emf_asm_(lm, geo_, ex_),
-      bc_(BoundaryInfo::build(lm, geo_, cfg_)), stencil_(lm, geo_, bc_), ind_(lm, geo_, ex_, cfg_), active_(active_faces(lm.mesh.cx)),
+      bc_(BoundaryInfo::build(lm, geo_, cfg_)), stencil_(lm, geo_, bc_), ind_(lm, geo_, ex_, cfg_), current_recon_(lm, geo_), active_(active_faces(lm.mesh.cx)),
       atmosphere_(prm.atm)
 {
     MPI_Comm_rank(comm, &rank_);
@@ -302,7 +302,7 @@ void MarsSolver::prepare()
         for (int a = 0; a < 3; ++a) uplus_[3 * c + a] = (cx.cell_material[c] == kFluid) ? v[a] * inv : 0.0;
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = Phi_[f] + PhiAdd_[f];
-    cell_current(lm_, geo_, Bind_.data(), J_.data());
+    current_recon_.apply(ex_, Bind_.data(), J_.data());
     // grad p_e by Gauss' theorem with face-averaged pressure
     std::fill(dpe_.begin(), dpe_.end(), 0.0);
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)

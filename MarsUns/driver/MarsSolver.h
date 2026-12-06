@@ -116,6 +116,7 @@ private:
     BoundaryInfo bc_;
     Stencil stencil_;
     ImplicitInduction ind_;
+    CellCurrent current_recon_;
     std::vector<char> active_;
     MARS::AtmosphereModel atmosphere_;
     Prim fs_[NS];
