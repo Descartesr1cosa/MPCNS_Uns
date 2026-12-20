@@ -52,6 +52,7 @@ struct MarsParams
     double sw_rho = 1, sw_p = 1;                                              // H+ solar wind
     uns::Vec3 sw_u, sw_B;
     double wall_T = 1500.0;
+    int electron_bath_K = 0; // 0 keeps the reduced source, otherwise neutral temperature [K]
     bool hall = true, ambipolar = true, crustal = false;
     std::string dipole_file = "Dipoles";
     double cutoff_km = 0.0;

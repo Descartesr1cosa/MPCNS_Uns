@@ -5,6 +5,7 @@
 //  C  point-implicit sources: stiff ion-neutral drag / thermal relaxation / gyration stay bounded with dt far above the explicit limits
 //  D  gyration handedness: the Cartesian Lorentz equation, parallel velocity and momentum for both field signs and oblique fields
 //  E  chemistry floors: round-off in an active constraint must not stall the coupled Newton step
+//  F  thermal source: coefficients, equal-and-opposite pressure updates, stiff limits and time convergence
 #include <mpi.h>
 
 #include <cmath>
@@ -14,6 +15,7 @@
 #include "TestUtil.h"
 #include "diagnostics/DivB.h"
 #include "driver/MarsSolver.h"
+#include "physics/MarsElectronThermal.h"
 #include "uns/generate/HexMesh.h"
 #include "uns/parallel/Distributor.h"
 #include "uns/partition/Partitioner.h"
@@ -401,6 +403,122 @@ void test_chemistry_floor(int rank)
     if (rank == 0) std::printf("[E chemistry floors] full-step balance %.2e, perturbation sensitivity %.2e, released Ar+ %.3e\n",
                                worst, sensitivity, released.ion_cm3[MARS::Ar]);
 }
+
+void test_electron_thermal(int rank)
+{
+    using namespace MARS::thermal;
+    const auto mass=MARS::ParticleMass.data();
+    Params p=base_params();
+    CHECK(MarsParams::from_params(p).electron_bath_K==0);
+    p.set_override("is_Mars_Electron_Thermal=1");
+    auto rejected=[&]() {
+        try { (void)MarsParams::from_params(p); }
+        catch (const std::invalid_argument &) { return true; }
+        return false;
+    };
+    CHECK(rejected());
+    p.set_override("is_Electron_Pressure=1");
+    CHECK(MarsParams::from_params(p).electron_bath_K==134);
+    p.set_override("mars_electron_Tn_K=117");
+    CHECK(MarsParams::from_params(p).electron_bath_K==117);
+    p.set_override("mars_electron_Tn_K=0");
+    CHECK(rejected());
+
+    double neutral[MARS::NumNeutral]={};
+    auto eval=[&]() { return rates(1000.,5./3.,1.380649e-23,neutral,mass); };
+    neutral[MARS::CO2]=1.e10;
+    Rates r=eval();
+    CHECK(std::abs(r.elastic-0.0182804888212253)<1.e-15);
+    CHECK(std::abs(r.rotation-0.1418939391961482)<1.e-14);
+    CHECK(std::abs(r.vibration-0.08195598212191318)<1.e-14);
+    CHECK(std::abs(r.coulomb-0.00172344132479177)<1.e-15);
+    neutral[MARS::CO2]=0.; neutral[MARS::O]=1.e9;
+    CHECK(std::abs(eval().elastic-0.000302857818678861)<1.e-16);
+    neutral[MARS::O]=0.; neutral[MARS::H]=1.e8;
+    CHECK(std::abs(eval().elastic-0.0133972377712944)<1.e-15);
+    CHECK(rates(1.e6,5./3.,1.380649e-23,neutral,mass).elastic>0.);
+
+    double ni[NS], pi[NS], worst=0.;
+    const double ne=1.e6;
+    for (int s=0;s<NS;++s) ni[s]=ne/NS;
+    for (double start : {90.,134.,900.}) {
+        for (double dt : {0.,1.,1.e12}) {
+            double pe=start;
+            for (auto &v:pi) v=134./NS;
+            exchange(pe,pi,ni,ne,mass,1.,134.,{0.,0.,0.,r.coulomb},dt,1.,0.);
+            double sum=pe;
+            CHECK((pe-start)*(pe-134.)<1.e-8);
+            for (auto v:pi) {
+                CHECK((v*NS-134.)*(v*NS-start)<1.e-8);
+                sum+=v;
+            }
+            if (dt==0. || start==134.) CHECK(std::abs(pe-start)<1.e-10);
+            if (dt==1.e12) CHECK(std::abs(pe-(start+134.)*.5)<1.e-6);
+            worst=std::max(worst,std::abs(sum-(start+134.))/(start+134.));
+        }
+    }
+    CHECK(worst<2.e-14);
+    // Saturated donors cannot supply any thermal energy.
+    double pe=1.;
+    for (double &v:pi) v=1.;
+    exchange(pe,pi,ni,ne,mass,1.,134.,{0.,0.,0.,r.coulomb},1.e6,1.,1.);
+    CHECK(std::abs(pe-1.)<1.e-12);
+    for (auto v:pi) CHECK(v==1.);
+
+    // Constant neutral bath, exact scalar solution and joint recombination.
+    r.coulomb=0.;
+    const double lambda=r.elastic+r.rotation+r.vibration;
+    pe=500.;
+    exchange(pe,pi,ni,ne,mass,1.,134.,r,2.,1.5,0.);
+    CHECK(std::abs(pe-(750.+2.*lambda*134.)/(1.5+2.*lambda))<1.e-10);
+    auto error=[&](int count) {
+        double v=1000.;
+        for (int i=0;i<count;++i) exchange(v,pi,ni,ne,mass,1.,134.,r,1./(lambda*count),1.,0.);
+        return std::abs(v-(134.+866.*std::exp(-1.)));
+    };
+    const double order=std::log2(error(64)/error(128));
+    CHECK(order>.98 && order<1.01);
+    pe=90.;
+    exchange(pe,pi,ni,ne,mass,1.,134.,r,1.e14,1.,0.);
+    CHECK(pe>90. && std::abs(pe-134.)<1.e-9);
+    // Exercise the production conversion between pressure, number density
+    // and total energy. Check all eleven implicit equations independently.
+    constexpr double kb=1.380649e-23, g=1.4, rho0=1.e-16, p0=1.e-8;
+    constexpr double dt=2., D=1.2, Tn=134.;
+    double state[NS][5], *u[NS], old[NS], kinetic[NS], nsum=0.;
+    for (int s=0;s<NS;++s) {
+        ni[s]=(s+1.)*2.e4;
+        nsum+=ni[s];
+        u[s]=state[s];
+        const double rho=ni[s]*1.e6*mass[s]/rho0;
+        state[s][0]=rho;
+        state[s][1]=rho*0.01;
+        state[s][2]=state[s][3]=0.;
+        kinetic[s]=0.5*rho*1.e-4;
+        old[s]=ni[s]*1.e6*kb*(300.+200.*s)/p0;
+        state[s][4]=kinetic[s]+old[s]/(g-1.);
+    }
+    const double C=nsum*1.e6*kb/p0;
+    pe=1000.*C;
+    neutral[MARS::CO2]=1.e10;
+    neutral[MARS::O]=1.e9;
+    CHECK(update(pe,u,mass,neutral,g,kb,rho0,p0,Tn,dt,D,1.e-12));
+    const double lambda_n=0.0182804888212253+0.000302857818678861+0.0133972377712944
+                         +0.6*(0.1418939391961482+0.08195598212191318);
+    double balance=D*(pe-1000.*C)-dt*lambda_n*(C*Tn-pe);
+    for (int s=0;s<NS;++s) {
+        const double p1=(g-1.)*(state[s][4]-kinetic[s]);
+        const double a=2./(1.+mass[s]/9.1093837015e-31);
+        const double increment=dt*a*0.00172344132479177*(ni[s]*pe-nsum*p1);
+        CHECK(std::abs(p1-old[s]-increment)<1.e-12);
+        CHECK(state[s][1]==state[s][0]*0.01);
+        CHECK(state[s][0]==ni[s]*1.e6*mass[s]/rho0);
+        balance+=increment;
+    }
+    CHECK(std::abs(balance)<1.e-12);
+    if (rank==0) std::printf("[F coupled equations] normalized electron residual %.3e\n",std::abs(balance)/(1000.*C));
+    if (rank==0) std::printf("[F electron thermal] relative pressure imbalance %.3e, BE order %.5f\n",worst,order);
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -414,6 +532,7 @@ int main(int argc, char **argv)
     test_stiff(MPI_COMM_WORLD, rank, np);
     test_gyration_direction(MPI_COMM_WORLD, rank, np);
     test_chemistry_floor(rank);
+    test_electron_thermal(rank);
     int fails = g_failures, all = 0;
     MPI_Allreduce(&fails, &all, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
     if (rank == 0) std::printf("%s\n", all ? "TEST FAILED" : "TEST PASSED");

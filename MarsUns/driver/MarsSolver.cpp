@@ -16,6 +16,7 @@
 #include "induction/Faraday.h"
 #include "io/GlobalFields.h"
 #include "physics/Euler.h"
+#include "physics/MarsElectronThermal.h"
 #include "uns/geometry/Reconstruct.h"
 #include "uns/io/MeshIO.h"
 #include "uns/io/VtkWriter.h"
@@ -41,6 +42,14 @@ MarsParams MarsParams::from_params(const Params &p)
 {
     MarsParams m;
     m.cfg = Config::from_params(p);
+    if (p.get_bool("is_Mars_Electron_Thermal",false)) {
+        if (!m.cfg.electron_pressure)
+            throw std::invalid_argument("is_Mars_Electron_Thermal requires is_Electron_Pressure=1");
+        const double Tn=p.get_double("mars_electron_Tn_K",134.);
+        if (!(Tn>=1. && Tn<=2147483647. && std::floor(Tn)==Tn))
+            throw std::invalid_argument("mars_electron_Tn_K must be a positive integer in kelvin");
+        m.electron_bath_K=static_cast<int>(Tn);
+    }
     const double gamma = p.get_double("gamma", 1.4);
     m.NA = p.get_double("NA", 6.02214076e23);
     const double R = p.get_double("R_uni", 8.314462618);
@@ -668,7 +677,7 @@ void MarsSolver::chemistry_(double dt)
         double ne_new = 0;
         for (double v : chem.ion_cm3) ne_new += v;
         if (cfg_.electron_pressure) {
-            // Ma et al. (2019), reduced photoheating (1 eV/event) and recombination.
+            // Ma et al. (2019), photoheating (1 eV/event) and recombination predictor.
             const double heat=(g-1.)*1.602176634e-19*1.e6*chem.rates.electron_production_cm3_s/prm_.p_ref;
             const double loss=chem.rates.electron_loss_cm3_s/std::max(ne_new,1.e-300);
             pe_[i]=std::max((pe_[i]+dt_s*heat)/(1.+dt_s*loss),cfg_.p_floor);
@@ -696,6 +705,14 @@ void MarsSolver::chemistry_(double dt)
                 m << "MarsSolver: invalid chemistry state, species " << name_of(s) << " cell gid " << cx.ent[3].gid[c] << " rho=" << u[0] << " E=" << u[4];
                 throw std::runtime_error(m.str());
             }
+        }
+        if (prm_.electron_bath_K) {
+            double *ions[NS];
+            for (int s=0; s<NS; ++s) ions[s]=&U_[s][5*i];
+            const double den=1.+dt_s*(chem.rates.electron_loss_cm3_s/std::max(ne_new,1.e-300));
+            if (!MARS::thermal::update(pe_[i],ions,MARS::ParticleMass.data(),input.neutral_cm3.data(),
+                                       g,prm_.kB,prm_.rho_ref,prm_.p_ref,prm_.electron_bath_K,dt_s,den,prm_.p_floor))
+                throw std::runtime_error("Nonfinite Mars electron thermal source, gid "+std::to_string(cx.ent[3].gid[c]));
         }
     }
 }
@@ -871,6 +888,33 @@ void MarsSolver::write_vtk()
     }
     if (cfg_.electron_pressure)
         f.push_back({"p_e",1,std::vector<double>(pe_.begin(),pe_.begin()+n)});
+    if (cfg_.electron_pressure) {
+        // Instantaneous pressure rates, not increments or time averages. Positive heats electrons.
+        const auto offset=f.size();
+        f.push_back({"T_e_K",1,{}});
+        if (prm_.electron_bath_K)
+            for (auto name : {"S_ei_Pa_s","S_en_Pa_s","S_CO2_rot_Pa_s","S_CO2_vib_Pa_s"})
+                f.push_back({name,1,{}});
+        for (Id c=0; c<n; ++c) {
+            const double ne=ne_[c]*prm_.n;
+            const double Te=ne>0. ? pe_[c]*prm_.p_ref/(ne*prm_.kB) : 0.;
+            f[offset].values.push_back(Te);
+            if (!prm_.electron_bath_K) continue;
+            const auto r=MARS::thermal::rates(Te,cfg_.sc.gamma,prm_.kB,
+                &neutral_[S(c)*MARS::NumNeutral],MARS::ParticleMass.data());
+            double exchange=0.;
+            for (int s=0; s<NS; ++s) {
+                const double mass=MARS::ParticleMass[s], ni=U_[s][5*S(c)]*prm_.rho_ref/mass;
+                exchange+=MARS::thermal::transfer(mass)*r.coulomb*(ne*1.e-6)*
+                          (W_[s][5*S(c)+4]*prm_.p_ref-ni*prm_.kB*Te);
+            }
+            const double diff=ne*prm_.kB*(prm_.electron_bath_K-Te);
+            f[offset+1].values.push_back(exchange);
+            f[offset+2].values.push_back(r.elastic*diff);
+            f[offset+3].values.push_back(r.rotation*diff);
+            f[offset+4].values.push_back(r.vibration*diff);
+        }
+    }
     char base[96], piece[256];
     std::snprintf(base, sizeof base, "sol_%07ld", nstep_);
     std::snprintf(piece, sizeof piece, "%s/%s_r%05d.vtu", cfg_.output_dir.c_str(), base, rank_);
