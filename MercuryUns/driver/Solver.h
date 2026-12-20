@@ -24,6 +24,7 @@
 #include "induction/Resistive.h"
 #include "multigrid/Multigrid.h"
 #include "physics/Ambipolar.h"
+#include "physics/ElectronPressure.h"
 #include "uns/comm/Exchanger.h"
 #include "uns/geometry/Geometry.h"
 #include "uns/parallel/LocalMesh.h"
@@ -34,6 +35,7 @@ using namespace mhd;
 struct State
 {
     std::vector<double> U[2]; // H+, Na+ conservative variables, 5 per local cell
+    std::vector<double> pe; // evolved scalar electron pressure, empty for algebraic closure
     std::vector<double> Phi;  // induced magnetic flux per local face (canonical orientation)
 };
 
@@ -100,6 +102,7 @@ public:
     const std::vector<double> &B_total_cell() const { return Btot_; }
     const std::vector<double> &current_cell() const { return J_; }
 
+    const std::vector<double> &electron_pressure() const { return s_.pe; }
 private:
     struct Rhs { std::vector<double> dU[2]; std::vector<double> E; };
     void prepare(State &s);                      // halo exchange + derived fields
@@ -113,6 +116,7 @@ private:
     MPI_Comm comm_;
     int rank_ = 0;
     const uns::LocalMesh &lm_;
+    mhd::ElectronTransport electrons_;
     Config cfg_;
     uns::Geometry geo_;
     uns::comm::Exchanger ex_;

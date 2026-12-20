@@ -263,6 +263,12 @@ void MarsSolver::initialize()
     pe_.assign(nc, 0.0);
     build_background_();
     build_atmosphere_();
+    ElectronTransport::initialize(cx, cfg_, pe_, [&](Id c) {
+        double sum=0;
+        for (int k=0; k<NS; ++k)
+            sum+=to_prim(&U_[k][5*c],cfg_.sc.gamma,cfg_.rho_floor,cfg_.p_floor).p;
+        return sum;
+    }, &ind_);
     initialized_ = true;
     prepare();
 }
@@ -297,12 +303,17 @@ void MarsSolver::prepare()
         }
         ne_[c] = ne;
         ne_eff_[c] = std::sqrt(ne * ne + prm_.ne_floor * prm_.ne_floor);
-        pe_[c] = pe;
+        if (!cfg_.electron_pressure) pe_[c] = pe;
         const double inv = ne > 1e-300 ? 1.0 / ne : 0.0;
         for (int a = 0; a < 3; ++a) uplus_[3 * c + a] = (cx.cell_material[c] == kFluid) ? v[a] * inv : 0.0;
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = Phi_[f] + PhiAdd_[f];
     current_recon_.apply(ex_, Bind_.data(), J_.data());
+    if (cfg_.electron_pressure)
+        electrons_.prepare(cx,geo_,bc_,ex_,cfg_,pe_,J_.data(),
+            [&](Id c) { return Vec3(uplus_[3*c],uplus_[3*c+1],uplus_[3*c+2]); },
+            [&](Id c) { return ne_eff_[c]; },
+            [&](Id) { return prm_.sw_p+(NS-1)*std::max(prm_.p_floor,prm_.sw_p*1e-6); });
     // grad p_e by Gauss' theorem with face-averaged pressure
     std::fill(dpe_.begin(), dpe_.end(), 0.0);
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)
@@ -371,7 +382,7 @@ double MarsSolver::local_dt_() const
         }
         if (den > 0) { dt = std::min(dt, cfg_.cfl * V / den); note(cfg_.cfl * V / den, c, NS); }
     }
-    return dt;
+    return cfg_.electron_pressure ? std::min(dt,electrons_.dt_min) : dt;
 }
 
 double MarsSolver::time_step_limit()
@@ -621,6 +632,7 @@ void MarsSolver::chemistry_(double dt)
             ne_m3 += n_m3;
             pe_Pa += p * prm_.p_ref;
         }
+        if (cfg_.electron_pressure) pe_Pa=pe_[i]*prm_.p_ref;
         input.electron_temperature_K = pe_Pa / (std::max(ne_m3, 1.0) * prm_.kB);
 
         MARS::PointImplicitChemistryResult chem = MARS::SolvePointImplicitChemistry(input, dt_s, floor_cm3, 16, 1.0e-8);
@@ -655,6 +667,13 @@ void MarsSolver::chemistry_(double dt)
         }
         double ne_new = 0;
         for (double v : chem.ion_cm3) ne_new += v;
+        if (cfg_.electron_pressure) {
+            // Ma et al. (2019), reduced photoheating (1 eV/event) and recombination.
+            const double heat=(g-1.)*1.602176634e-19*1.e6*chem.rates.electron_production_cm3_s/prm_.p_ref;
+            const double loss=chem.rates.electron_loss_cm3_s/std::max(ne_new,1.e-300);
+            pe_[i]=std::max((pe_[i]+dt_s*heat)/(1.+dt_s*loss),cfg_.p_floor);
+            if (!std::isfinite(pe_[i])) throw std::runtime_error("Invalid chemical p_e");
+        }
         for (int s = 0; s < NS; ++s)
         {
             double *u = &U_[s][5 * i];
@@ -663,7 +682,7 @@ void MarsSolver::chemistry_(double dt)
             const double mom_den = 1.0 + dt_s * loss_coef;
             for (int d = 1; d < 4; ++d) u[d] /= mom_den;
             const double loss_mass = chem.rates.loss_cm3_s[s] * 1.0e6 * MARS::ParticleMass[s] / prm_.rho_ref * prm_.time_ref;
-            const double efrac = n_new / std::max(ne_new, 1.0e-300);
+            const double efrac = cfg_.electron_pressure ? 0. : n_new / std::max(ne_new, 1.0e-300);
             const double pos = energy_scale * (chem.rates.production_cm3_s[s] * 185.0 + efrac * chem.rates.electron_production_cm3_s * 185.0);
             const double neg = energy_scale * (chem.rates.loss_cm3_s[s] * std::max(input.ion_temperature_K[s], 50.0) +
                                                efrac * chem.rates.electron_loss_cm3_s * std::max(input.electron_temperature_K, 50.0)) +
@@ -715,6 +734,7 @@ double MarsSolver::step(double dt_max)
     fluid_and_sources_(dt);
     std::vector<double> E;
     emf_(E);
+    if (cfg_.electron_pressure) electrons_.advance(cx,cfg_,pe_,dt);
     for (int s = 0; s < NS; ++s)
         for (Id c = 0; c < cx.ent[3].n_owned; ++c)
         {
@@ -849,6 +869,8 @@ void MarsSolver::write_vtk()
         f[o + 6].values.push_back(neutral_[i * MARS::NumNeutral + MARS::O]);
         f[o + 7].values.push_back(cx.cell_material[c]);
     }
+    if (cfg_.electron_pressure)
+        f.push_back({"p_e",1,std::vector<double>(pe_.begin(),pe_.begin()+n)});
     char base[96], piece[256];
     std::snprintf(base, sizeof base, "sol_%07ld", nstep_);
     std::snprintf(piece, sizeof piece, "%s/%s_r%05d.vtu", cfg_.output_dir.c_str(), base, rank_);
@@ -894,6 +916,14 @@ void MarsSolver::write_global_fields(const std::string &path)
     {
         auto g = gather_entities(comm_, cx.ent[di(it.dim)], it.v, it.ncomp);
         if (rank_ == 0) out.push_back({it.name, it.dim, it.ncomp, std::move(g)});
+    }
+    if (cfg_.electron_pressure) {
+        auto pg=gather_entities(comm_,cx.ent[3],pe_.data(),1);
+        if (rank_==0) out.push_back({"p_e",Dim::Cell,1,std::move(pg)});
+        if (!ind_.correction().empty()) {
+            auto guess=gather_entities(comm_,cx.ent[1],ind_.correction().data(),1);
+            if (rank_==0) out.push_back({"_emf_guess",Dim::Edge,1,std::move(guess)});
+        }
     }
     if (rank_ == 0)
     {

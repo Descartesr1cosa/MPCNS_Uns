@@ -27,6 +27,7 @@
 #include "physics/Conductivity.h"
 #include "physics/CrustalField.h"
 #include "physics/UpstreamWave.h"
+#include "physics/ElectronPressure.h"
 #include "uns/comm/Exchanger.h"
 #include "uns/core/Params.h"
 #include "uns/geometry/Geometry.h"
@@ -89,6 +90,7 @@ public:
     long steps() const { return nstep_; }
     void prepare();                 // halo exchange + derived fields (collective)
 
+    const std::vector<double> &electron_pressure() const { return pe_; }
 private:
     double local_dt_() const;
     void fluid_rhs_();
@@ -101,6 +103,8 @@ private:
     int rank_ = 0;
     const uns::LocalMesh &lm_;
     LunarParams prm_;
+    mhd::ElectronTransport electrons_;
+    std::vector<double> pe_;
     Config cfg_;
     uns::Geometry geo_;
     uns::comm::Exchanger ex_;

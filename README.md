@@ -2,6 +2,14 @@
 Fully unstructured, DEC-preserving Hall-MHD on a signed cell complex (cell -> face -> edge -> node), for the magnetospheres of
 Mercury (two ions, H+ / Na+), Mars (ten ions) and the Moon (one ion, resistive interior from a conductivity table), with a new [Earth single-fluid ideal-MHD development branch](EarthUns/README.md). See [PLAN.md](PLAN.md) for the original plan and [Earth development results](docs/EarthDevelopment.md) for the Earth branch's verified scope.
 
+## Independent electron pressure (Mercury, Lunar, Mars)
+
+Set `bool is_Electron_Pressure 1` in the run's physics.txt to advance the cell
+field `p_e`. The default (0 or missing) retains the ion-pressure sum. Keep
+`is_Ambipolar_Efield 1` for momentum, work and CT feedback. The Hall switch
+controls the current drift in the electron velocity. See [equations and
+restart notes](docs/ElectronPressure.md).
+
 ## Quick start: install a ready-to-run CASE
 ```
 ./install.sh /path/to/work Mercury     # or Mars, Lunar;  = cmake build + cmake --install build --prefix /path/to/work -DUNS_CASE_MODEL=...

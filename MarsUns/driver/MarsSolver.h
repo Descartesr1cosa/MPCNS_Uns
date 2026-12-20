@@ -28,6 +28,7 @@
 #include "physics/MarsChemistry.h"
 #include "physics/MarsDipoles.h"
 #include "physics/MarsSpecies.h"
+#include "physics/ElectronPressure.h"
 #include "uns/comm/Exchanger.h"
 #include "uns/core/Params.h"
 #include "uns/geometry/Geometry.h"
@@ -92,6 +93,7 @@ public:
     const std::vector<double> &electron_density() const { return ne_; }
     const std::vector<double> &ion_velocity() const { return uplus_; }
 
+    const std::vector<double> &electron_pressure() const { return pe_; }
 private:
     void build_background_();
     void build_atmosphere_();
@@ -109,6 +111,7 @@ private:
     int rank_ = 0;
     const uns::LocalMesh &lm_;
     MarsParams prm_;
+    mhd::ElectronTransport electrons_;
     Config cfg_;
     uns::Geometry geo_;
     uns::comm::Exchanger ex_;

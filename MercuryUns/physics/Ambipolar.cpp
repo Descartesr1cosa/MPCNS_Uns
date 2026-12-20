@@ -7,11 +7,11 @@ namespace mercury
 using namespace mhd;
 using namespace uns;
 
-void electron_pressure_gradient(const LocalMesh &lm, const Geometry &geo, const double *WH, const double *WNa, double *dpe)
+void electron_pressure_gradient(const LocalMesh &lm, const Geometry &geo, const double *WH, const double *WNa, double *dpe, const double *pressure)
 {
     const CellComplex &cx = lm.mesh.cx;
     std::fill(dpe, dpe + 3 * static_cast<std::size_t>(cx.n_cells()), 0.0);
-    auto pe = [&](Id c) { return WH[5 * static_cast<std::size_t>(c) + 4] + WNa[5 * static_cast<std::size_t>(c) + 4]; };
+    auto pe = [&](Id c) { return pressure ? pressure[c] : WH[5 * static_cast<std::size_t>(c) + 4] + WNa[5 * static_cast<std::size_t>(c) + 4]; };
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)
     {
         if (cx.cell_material[c] == kSolid) continue;
@@ -51,7 +51,7 @@ AmbipolarEMF::AmbipolarEMF(const LocalMesh &lm, const Geometry &geo) : lm_(lm), 
     for (auto &p : pr) ncell_[fill[p.first]++] = p.second;
 }
 
-void AmbipolarEMF::add(const Config &cfg, const double *WH, const double *WNa, double *E) const
+void AmbipolarEMF::add(const Config &cfg, const double *WH, const double *WNa, double *E, const double *pressure) const
 {
     const CellComplex &cx = lm_.mesh.cx;
     std::vector<double> pn(cx.n_nodes(), 0.0);
@@ -63,7 +63,7 @@ void AmbipolarEMF::add(const Config &cfg, const double *WH, const double *WNa, d
         for (auto k = nptr_[v]; k < nptr_[v + 1]; ++k)
         {
             const Id c = ncell_[k];
-            s += geo_.cell_volume[c] * (WH[5 * static_cast<std::size_t>(c) + 4] + WNa[5 * static_cast<std::size_t>(c) + 4]);
+            s += geo_.cell_volume[c] * (pressure ? pressure[c] : WH[5 * static_cast<std::size_t>(c) + 4] + WNa[5 * static_cast<std::size_t>(c) + 4]);
             w += geo_.cell_volume[c];
         }
         return pn[v] = w > 0 ? s / w : 0.0;

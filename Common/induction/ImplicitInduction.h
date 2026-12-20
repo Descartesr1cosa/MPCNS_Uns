@@ -33,6 +33,9 @@ public:
     bool active() const { return resistive_ || hall_ || ideal_; }
     bool has_ideal() const { return ideal_; }
     bool has_hall() const { return hall_; }
+    // Save the previous GMRES correction on the same mesh for reproducible restarts.
+    const std::vector<double> &correction() const { return corr_; }
+    void restore_correction(std::vector<double> values) { corr_.swap(values); }
 
     // Arbitrary resistive profile instead of the Mercury window of the Config (Lunar branch): eta_edge[e] = nondimensional magnetic diffusivity
     // of every local edge (0 = no resistive coupling). Collective: `consistent` must agree on every rank.

@@ -258,6 +258,9 @@ void LunarSolver::initialize()
         for (double r : {0.0, 0.02, 0.3, 0.6, 0.8, 0.84, 0.85, 0.9, 0.97, 1.0})
             std::printf("         r=%.2f  sigma=%.4e S/m  eta_nd=%.4e\n", r, prm_.sigma.sigma_at(r), prm_.sigma.eta_nd(r));
     }
+    ElectronTransport::initialize(cx, cfg_, pe_, [&](Id c) {
+        return to_prim(&U_[5*c],cfg_.sc.gamma,cfg_.rho_floor,cfg_.p_floor).p;
+    }, &ind_);
     initialized_ = true;
     prepare();
 }
@@ -285,6 +288,11 @@ void LunarSolver::prepare()
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = Phi_[f] + PhiAdd_[f];
     current_recon_.apply(ex_, Bind_.data(), J_.data());
+    if (cfg_.electron_pressure)
+        electrons_.prepare(cx,geo_,bc_,ex_,cfg_,pe_,J_.data(),
+            [&](Id c) { return Vec3(W_[5*c+1],W_[5*c+2],W_[5*c+3]); },
+            [&](Id c) { return ne_eff_[c]; },
+            [&](Id f) { return prm_.wave.active() ? prm_.wave.state(geo_.face_center[f],time_).p : cfg_.fsH.p; }, prm_.absorbing);
     // grad p_e (p_e = p of the single fluid, as LunarZ3) by Gauss' theorem with face-averaged pressure
     std::fill(dpe_.begin(), dpe_.end(), 0.0);
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)
@@ -294,11 +302,11 @@ void LunarSolver::prepare()
         for (auto k = cx.c2f.begin(c); k < cx.c2f.end(c); ++k)
         {
             const Id f = cx.c2f.idx[k];
-            double pf = W_[5 * S(c) + 4];
+            double pf = cfg_.electron_pressure ? pe_[c] : W_[5 * S(c) + 4];
             if (cx.f2c.count(f) == 2)
             {
                 const Id o = cx.f2c.idx[cx.f2c.begin(f)] == c ? cx.f2c.idx[cx.f2c.begin(f) + 1] : cx.f2c.idx[cx.f2c.begin(f)];
-                if (cx.cell_material[o] == kFluid) pf = 0.5 * (pf + W_[5 * S(o) + 4]);
+                if (cx.cell_material[o] == kFluid) pf = 0.5 * (pf + (cfg_.electron_pressure ? pe_[o] : W_[5 * S(o) + 4]));
             }
             sum += (pf * static_cast<double>(cx.c2f.sgn[k])) * geo_.face_area[f];
         }
@@ -333,7 +341,7 @@ double LunarSolver::local_dt_() const
         }
         if (den > 0) dt = std::min(dt, cfg_.cfl * geo_.cell_volume[c] / den);
     }
-    return dt;
+    return cfg_.electron_pressure ? std::min(dt,electrons_.dt_min) : dt;
 }
 
 // ------------------------------------------------------------------------------------------------ fluid: flux + Lorentz + ambipolar force
@@ -358,7 +366,7 @@ void LunarSolver::ambipolar_emf_(double *E) const
         if (have[v]) return pn[v];
         have[v] = 1;
         double s = 0, w = 0;
-        for (auto k = nptr_[v]; k < nptr_[v + 1]; ++k) { s += geo_.cell_volume[ncell_[k]] * W_[5 * S(ncell_[k]) + 4]; w += geo_.cell_volume[ncell_[k]]; }
+        for (auto k = nptr_[v]; k < nptr_[v + 1]; ++k) { s += geo_.cell_volume[ncell_[k]] * (cfg_.electron_pressure ? pe_[ncell_[k]] : W_[5 * S(ncell_[k]) + 4]); w += geo_.cell_volume[ncell_[k]]; }
         return pn[v] = w > 0 ? s / w : 0.0;
     };
     for (Id e = 0; e < cx.ent[1].n_owned; ++e)
@@ -465,6 +473,7 @@ double LunarSolver::step(double dt_max)
     }
     std::vector<double> E;
     explicit_emf_(E);
+    if (cfg_.electron_pressure) electrons_.advance(cx,cfg_,pe_,dt);
     for (Id c = 0; c < cx.ent[3].n_owned; ++c)
     {
         if (cx.cell_material[c] == kSolid) continue;
@@ -597,6 +606,8 @@ void LunarSolver::write_vtk()
             f[13].values.push_back(J_[3 * i + a] * j_nA);
         }
     }
+    if (cfg_.electron_pressure)
+        f.push_back({"p_e",1,std::vector<double>(pe_.begin(),pe_.begin()+n)});
     char base[64];
     std::snprintf(base, sizeof base, "sol_%07ld", nstep_);
     char piece[512];
@@ -636,6 +647,14 @@ void LunarSolver::write_global_fields(const std::string &path)
     {
         auto g = gather_entities(comm_, cx.ent[di(it.dim)], it.v, it.ncomp);
         if (rank_ == 0) out.push_back({it.name, it.dim, it.ncomp, std::move(g)});
+    }
+    if (cfg_.electron_pressure) {
+        auto pg=gather_entities(comm_,cx.ent[3],pe_.data(),1);
+        if (rank_==0) out.push_back({"p_e",Dim::Cell,1,std::move(pg)});
+        if (!ind_.correction().empty()) {
+            auto guess=gather_entities(comm_,cx.ent[1],ind_.correction().data(),1);
+            if (rank_==0) out.push_back({"_emf_guess",Dim::Edge,1,std::move(guess)});
+        }
     }
     if (rank_ == 0)
     {

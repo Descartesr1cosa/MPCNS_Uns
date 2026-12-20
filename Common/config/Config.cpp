@@ -22,6 +22,7 @@ Config Config::from_params(const uns::Params &p)
     c.chem.sk1 = p.get_double("sk1", c.chem.sk1);
     c.chem.sk2 = p.get_double("sk2", c.chem.sk2);
     c.chem.Tn0 = p.get_double("Tn0", c.chem.Tn0);
+    c.electron_pressure = p.get_bool("is_Electron_Pressure", false);
     c.ambipolar = p.get_bool("is_Ambipolar_Efield", false);
     c.resistive = p.get_bool("is_Mercury_resistance", false);
     c.recon_rel_limit = p.get_double("recon_rel_limit", 0.0);

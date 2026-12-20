@@ -59,7 +59,8 @@ bool   lorentz_force      1
 bool   is_Hall_Efield     1              // Hall electric field (semi-implicit)
 double r_min              1.1            // Hall radial taper r_min .. r_max (LunarZ3 values: no Hall in the first 0.1 R above the surface)
 double r_max              1.2
-bool   is_Ambipolar_Efield 1             // electron-pressure force and EMF, p_e = p
+bool   is_Electron_Pressure 0          // 1: evolve p_e; 0: p_e = sum of ion pressures
+bool   is_Ambipolar_Efield 1             // electron-pressure force and EMF
 
 //--- remanent (crustal) magnetic field: spherical-harmonic model added to the static background field (off by default).
 //    Data file (path in config.yml: lunar_crustal_file): LunarSVM_SHC_v01.dat, Tsunakawa et al. (2015) SVM model, source in LunarSVM_SHC_v01.dat.SOURCE.txt.

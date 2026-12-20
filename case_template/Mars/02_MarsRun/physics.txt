@@ -42,6 +42,7 @@ double Crustal_Dipoles_Cutoff_km 1500.0 // 0 = no cutoff
 
 //--- model switches
 bool   is_Hall_Efield     1
+bool   is_Electron_Pressure 0          // 1: evolve p_e; 0: p_e = sum of ion pressures
 bool   is_Ambipolar_Efield 1
 
 //--- boundaries

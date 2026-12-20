@@ -47,6 +47,7 @@ bool   lorentz_force      1
 bool   is_Hall_Efield     1            // Hall electric field (needs time_order = 1)
 double r_min              1.0          // Hall radial taper (reference r_min / r_max)
 double r_max              1.012
+bool   is_Electron_Pressure 0          // 1: evolve p_e; 0: p_e = sum of ion pressures
 bool   is_Ambipolar_Efield 1
 
 //--- boundaries: inner = solid shell inner surface (frozen), outer = far field (inflow / zero-gradient outflow by u.n)

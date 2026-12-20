@@ -49,6 +49,12 @@ void Solver::initialize()
     const std::size_t nc = cx.n_cells();
     set_initial_state(lm_, geo_, cfg_, s_.U[0], s_.U[1], s_.Phi, &time_);
     set_background(lm_, geo_, cfg_, PhiAdd_, BaddCell_);
+    ElectronTransport::initialize(cx, cfg_, s_.pe, [&](Id c) {
+        double sum=0;
+        for (int k=0; k<2; ++k)
+            sum+=to_prim(&s_.U[k][5*c],cfg_.sc.gamma,cfg_.rho_floor,cfg_.p_floor).p;
+        return sum;
+    }, &ind_);
     s1_ = s2_ = s_;
     for (int k = 0; k < 2; ++k)
     {
@@ -121,12 +127,18 @@ void Solver::prepare(State &s)
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = s.Phi[f] + PhiAdd_[f];
     current_recon_.apply(ex_, Bind_.data(), J_.data());
-    if (cfg_.ambipolar) electron_pressure_gradient(lm_, geo_, W_[0].data(), W_[1].data(), dpe_.data());
+    if (cfg_.electron_pressure)
+        electrons_.prepare(cx,geo_,bc_,ex_,cfg_,s.pe,J_.data(),
+            [&](Id c) { return Vec3(uplus_[3*c],uplus_[3*c+1],uplus_[3*c+2]); },
+            [&](Id c) { return cfg_.sc.numinfo(W_[0][5*c],W_[1][5*c]).ne_eff; },
+            [&](Id) { return cfg_.fsH.p+cfg_.fsNa.p; });
+    if (cfg_.ambipolar) electron_pressure_gradient(lm_, geo_, W_[0].data(), W_[1].data(), dpe_.data(), cfg_.electron_pressure ? s.pe.data() : nullptr);
 }
 
 double Solver::local_dt() const
 {
-    return local_time_step(lm_, geo_, cfg_, W_[0].data(), W_[1].data(), Btot_.data());
+    const double dt=local_time_step(lm_, geo_, cfg_, W_[0].data(), W_[1].data(), Btot_.data());
+    return cfg_.electron_pressure ? std::min(dt,electrons_.dt_min) : dt;
 }
 
 void Solver::rhs(State &s, Rhs &r, bool with_emf)
@@ -158,7 +170,7 @@ void Solver::rhs(State &s, Rhs &r, bool with_emf)
     in.phi_tot = PhiTot_.data();
     in.phi_ind = s.Phi.data();
     add_ideal_emf(lm_, geo_, in, cfg_.ideal, r.E.data());
-    if (cfg_.ambipolar) amb_.add(cfg_, W_[0].data(), W_[1].data(), r.E.data());
+    if (cfg_.ambipolar) amb_.add(cfg_, W_[0].data(), W_[1].data(), r.E.data(), cfg_.electron_pressure ? s.pe.data() : nullptr);
     const Vec3 E_inf = -1.0 * cross(cfg_.u_inf, cfg_.B_imf);
     for (Id e = 0; e < cx.ent[1].n_owned; ++e)
     {
@@ -195,6 +207,7 @@ void Solver::advance(const State &base, const Rhs &r, double dt, State &out)
 {
     const CellComplex &cx = lm_.mesh.cx;
     out = base;
+    if (cfg_.electron_pressure) electrons_.advance(cx,cfg_,out.pe,dt,nullptr,photo_.data());
     for (int k = 0; k < 2; ++k)
         for (Id c = 0; c < cx.ent[3].n_owned; ++c)
         {
@@ -242,6 +255,7 @@ double Solver::step_first_order(double dt_max)
     }
     dt_cur_ = gdt;
     rhs(s_, r0_); // fluid right-hand side and the explicit EMF (ideal + ambipolar, boundary values) at t^n
+    if (cfg_.electron_pressure) electrons_.advance(cx,cfg_,s_.pe,gdt,nullptr,photo_.data());
     // fluid: forward Euler
     for (int k = 0; k < 2; ++k)
         for (Id c = 0; c < cx.ent[3].n_owned; ++c)
@@ -398,6 +412,9 @@ double Solver::step_pseudo()
     const double t_start = MPI_Wtime();
     prepare(s_);
     cell_time_steps(lm_, geo_, cfg_, W_[0].data(), W_[1].data(), Btot_.data(), dtc_.data());
+    if (cfg_.electron_pressure)
+        for (Id c=0; c<cx.ent[3].n_owned; ++c)
+            if (cx.cell_material[c]==kFluid) dtc_[c]=std::min(dtc_[c],electrons_.limit[c]);
     ex_.forward(Dim::Cell, dtc_.data(), 1);
     if (cfg_.lts_smooth > 0) smooth_dt_(nstep_ == 0 ? 200 : 1);
     double g[2] = {1e300, 0.0};
@@ -435,6 +452,7 @@ double Solver::step_pseudo()
     }
     dt_cur_ = gmin;
     rhs(s_, r0_);
+    if (cfg_.electron_pressure) electrons_.advance(cx,cfg_,s_.pe,0.,dtc_.data(),photo_.data());
     for (int k = 0; k < 2; ++k)
         for (Id c = 0; c < cx.ent[3].n_owned; ++c)
         {
@@ -502,6 +520,11 @@ double Solver::step(double dt_max)
     prepare(s1_);
     rhs(s1_, r1_);
     advance(s1_, r1_, gdt, s2_);
+    if (cfg_.electron_pressure)
+        for (std::size_t i=0; i<s_.pe.size(); ++i) {
+            const double g=cfg_.sc.gamma;
+            s_.pe[i]=std::pow(0.5*(std::pow(s_.pe[i],1/g)+std::pow(s2_.pe[i],1/g)),g);
+        }
     // SSP-RK2:  U^{n+1} = (U^n + U^{(2)}) / 2 ; the same combination of the CT updates keeps d2 B = 0
     for (int k = 0; k < 2; ++k)
         for (std::size_t i = 0; i < s_.U[k].size(); ++i) s_.U[k][i] = 0.5 * (s_.U[k][i] + s2_.U[k][i]);
@@ -694,6 +717,8 @@ void Solver::write_vtk()
         }
         f[10].values.push_back(cx.cell_material[c]);
     }
+    if (cfg_.electron_pressure)
+        f.push_back({"p_e",1,std::vector<double>(s_.pe.begin(),s_.pe.begin()+n)});
     char base[96];
     std::snprintf(base, sizeof base, "sol_%07ld", nstep_);
     char piece[160];
@@ -734,6 +759,14 @@ void Solver::write_global_fields(const std::string &path)
     {
         auto g = gather_entities(comm_, cx.ent[di(it.dim)], it.v, it.ncomp);
         if (rank_ == 0) out.push_back({it.name, it.dim, it.ncomp, std::move(g)});
+    }
+    if (cfg_.electron_pressure) {
+        auto pg=gather_entities(comm_,cx.ent[3],s_.pe.data(),1);
+        if (rank_==0) out.push_back({"p_e",Dim::Cell,1,std::move(pg)});
+        if (!ind_.correction().empty()) {
+            auto guess=gather_entities(comm_,cx.ent[1],ind_.correction().data(),1);
+            if (rank_==0) out.push_back({"_emf_guess",Dim::Edge,1,std::move(guess)});
+        }
     }
     if (rank_ == 0)
     {

@@ -14,14 +14,14 @@ namespace mercury
 {
 using namespace mhd;
 // grad p_e of the owned fluid cells (3 per cell, zero elsewhere) by Gauss' theorem with face-averaged pressure.
-void electron_pressure_gradient(const uns::LocalMesh &lm, const uns::Geometry &geo, const double *WH, const double *WNa, double *dpe);
+void electron_pressure_gradient(const uns::LocalMesh &lm, const uns::Geometry &geo, const double *WH, const double *WNa, double *dpe, const double *pressure = nullptr);
 
 class AmbipolarEMF
 {
 public:
     AmbipolarEMF(const uns::LocalMesh &lm, const uns::Geometry &geo);
     // adds the ambipolar EMF to the owned edges of E (that touch fluid cells)
-    void add(const Config &cfg, const double *WH, const double *WNa, double *E) const;
+    void add(const Config &cfg, const double *WH, const double *WNa, double *E, const double *pressure = nullptr) const;
 private:
     const uns::LocalMesh &lm_;
     const uns::Geometry &geo_;

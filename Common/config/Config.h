@@ -29,6 +29,7 @@ struct Config
     double rho_floor_dt = 1e-2;     // density floor used in the wave speeds of the CFL estimate
     bool chemistry = false;         // Na+ photo-ionisation, drag, thermal relaxation (legacy source terms)
     ChemistryRates chem;
+    bool electron_pressure = false; // evolve p_e instead of closing it with ion pressures
     bool ambipolar = false;         // electron-pressure force on the ions and ambipolar electric field
     int time_order = 2;             // 2: SSP-RK2 (explicit EMF, resistive split step); 1: forward Euler + implicit induction (E unknown)
     bool hall = false;              // Hall electric field (only with time_order = 1)
