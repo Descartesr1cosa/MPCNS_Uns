@@ -2,7 +2,7 @@
 //  (1) regular hexahedra: bitwise-level agreement with a transcription of the legacy structured
 //      Mercury scheme (AssembleOneDirectionEMF_ + AssembleEdgeEMF_FromFaceE_Ideal_) on random data
 //  (2) uniform B: the transverse upwind part vanishes on every edge (valence 3, 5, hanging nodes, ...)
-//  (3) uniform u, B on planar polyhedral meshes: E = -(u x B).dl exactly
+//  (3) uniform u, B on planar and warped polyhedral meshes: E = -(u x B).dl exactly
 //  (4) np-independence of E and of B after CT steps, d2 B at round-off (MPI, any number of ranks)
 #include <mpi.h>
 
@@ -50,7 +50,7 @@ std::vector<double> d1_of(const CellComplex &cx, const std::vector<double> &A)
 
 // run the ideal EMF on the owned edges of lm and return E (owned edges valid)
 std::vector<double> ideal_E(MPI_Comm comm, const LocalMesh &lm, const Geometry &geo, const std::vector<double> &u,
-                            const std::vector<double> &Phi, double cuct, const std::vector<double> *Bc_override = nullptr)
+                            const std::vector<double> &Phi, double cuct, const std::vector<double> *Bc_override = nullptr, bool background_only = false)
 {
     const CellComplex &cx = lm.mesh.cx;
     std::vector<double> Bc3(3 * static_cast<std::size_t>(cx.n_cells()));
@@ -63,6 +63,14 @@ std::vector<double> ideal_E(MPI_Comm comm, const LocalMesh &lm, const Geometry &
     emf.begin(E.data());
     IdealInputs in;
     in.u_cell = u.data(); in.B_cell_tot = Bc3.data(); in.B_cell_ind = Bc3.data(); in.phi_tot = Phi.data(); in.phi_ind = Phi.data();
+    std::vector<double> zero_cell, zero_face;
+    if (background_only)
+    {
+        zero_cell.resize(Bc3.size());
+        zero_face.resize(Phi.size());
+        in.B_cell_ind = zero_cell.data();
+        in.phi_ind = zero_face.data();
+    }
     IdealParams p; p.cuct = cuct;
     add_ideal_emf(lm, geo, in, p, E.data());
     emf.finish(E.data());
@@ -210,7 +218,7 @@ void test_legacy_regression()
 }
 
 // ---------------------------------------------------------------- (2),(3) uniform fields
-double test_uniform(const char *name, const Mesh &m, bool planar)
+void test_uniform(const char *name, const Mesh &m)
 {
     LocalMesh lm = serial_local(m);
     Geometry geo = compute_geometry(lm.mesh);
@@ -246,28 +254,32 @@ double test_uniform(const char *name, const Mesh &m, bool planar)
     std::printf("[%s] %ld interior edges, valence %d..%d {", name, nint, vmin, vmax);
     for (auto &kv : valence) std::printf(" %d:%ld", kv.first, kv.second);
     std::printf(" }; uniform B, random u: |UCT part| max = %.2e (E scale %.2f); boundary edges: %.2e\n", d, s, dbnd);
-    // planar faces: exact; warped faces: the face normals have O(warp) components along the edge, the residual is a
-    // consistent first-order effect (a * |B| * warp) and must stay small
-    CHECK(d < (planar ? 1e-12 : 8e-2) * std::max(s, 1.0));
+    CHECK(std::max(d, dbnd) < 1e-12 * std::max(s, 1.0));
 
-    // (3) uniform u, B: E = -(u x B).dl
-    const auto Ec = ideal_E(MPI_COMM_SELF, lm, geo, u1, Phi, 0.5, &Bc);
-    double err = 0, sc = 0, mean_rel = 0;
-    long cnt = 0;
-    for (Id e = 0; e < cx.n_edges(); ++e)
+    // Check both an evolving uniform flux and a pure background field.
+    // Reconstruct from face fluxes just as the solver does.
+    for (bool background : {false, true})
     {
-        if (!interior_edge(cx, geo, e)) continue;
-        const double ex = -dot(cross(u0, b0), geo.edge_vec[e]);
-        err = std::max(err, std::abs(Ec[e] - ex));
-        sc = std::max(sc, std::abs(ex));
-        mean_rel += std::abs(Ec[e] - ex) / (geo.edge_len[e] * norm(cross(u0, b0)));
-        ++cnt;
+        const auto Ec = ideal_E(MPI_COMM_SELF, lm, geo, u1, Phi, 0.5, nullptr, background);
+        double err = 0, sc = 0, circulation = 0;
+        for (Id e = 0; e < cx.n_edges(); ++e)
+        {
+            const double ex = -dot(cross(u0, b0), geo.edge_vec[e]);
+            err = std::max(err, std::abs(Ec[e] - ex));
+            sc = std::max(sc, std::abs(ex));
+        }
+        for (Id f = 0; f < cx.n_faces(); ++f)
+        {
+            double loop = 0;
+            for (auto k = cx.f2e.begin(f); k < cx.f2e.end(f); ++k)
+                loop += cx.f2e.sgn[k] * Ec[cx.f2e.idx[k]];
+            circulation = std::max(circulation, std::abs(loop));
+        }
+        std::printf("[%s] background=%d max EMF error %.3e, max circulation %.3e\n",
+                    name, int(background), err, circulation);
+        CHECK(err < 1e-12 * std::max(sc, 1.0));
+        CHECK(circulation < 1e-12 * std::max(sc, 1.0));
     }
-    mean_rel /= std::max(cnt, 1L);
-    std::printf("[%s] uniform u,B: max |E + (u x B).dl| = %.2e (scale %.3f), mean relative error %.2e%s\n", name, err, sc, mean_rel, planar ? "" : "  (warped faces: first-order in the face warp)");
-    if (planar) CHECK(err < 1e-12 * std::max(sc, 1.0));
-    else CHECK(err < 0.08 * sc);
-    return mean_rel;
 }
 
 // ---------------------------------------------------------------- (4) partition independence + CT
@@ -363,28 +375,38 @@ int main(int argc, char **argv)
     rs.regions.push_back(reg);
     Mesh hang = build_refined_mesh(box, rs, std::vector<int>(box.cx.n_cells(), 0)).fine;
     CubedSphereSpec cs;
-    cs.ncube = 4; cs.nr = 4; cs.n_solid = 0; // all fluid: edges of solid-only cells are skipped by the ideal EMF cs.r_in = 1; cs.r_out = 5; cs.r_stretch = 1.2;
+    cs.ncube = 4; cs.nr = 4; cs.n_solid = 0; // all fluid: edges of solid-only cells are skipped by the ideal EMF
+    cs.r_in = 1; cs.r_out = 5; cs.r_stretch = 1.2;
     Mesh shell = build_mesh(make_cubed_sphere_shell(cs));
 
+    RefineSpec split;
+    split.max_level = 1;
+    Region cap;
+    cap.kind = Region::Kind::Box;
+    cap.a = {0.5, -1.3, -0.8, 2.6, 1.3, 0.8};
+    cap.level = 1;
+    split.regions.push_back(cap);
+    RefineOptions opts;
+    opts.spherical_snap = true;
+    Mesh warped = build_refined_mesh(shell, split, std::vector<int>(shell.cx.n_cells(), 0), opts).fine;
+    CHECK(warped.cx.n_cells() > shell.cx.n_cells());
     if (rank == 0)
     {
         test_legacy_regression();
-        test_uniform("box", box, true);
-        test_uniform("hanging", hang, true);
-        double c[3];
-        int k = 0;
+        test_uniform("box", box);
+        test_uniform("hanging", hang);
+        test_uniform("warped hanging", warped);
         for (int nc : {4, 8, 16})
         {
             CubedSphereSpec q = cs;
             q.ncube = nc; q.nr = nc; q.r_stretch = 1.0;
-            c[k++] = test_uniform(("shell " + std::to_string(nc)).c_str(), build_mesh(make_cubed_sphere_shell(q)), false);
+            test_uniform(("shell " + std::to_string(nc)).c_str(), build_mesh(make_cubed_sphere_shell(q)));
         }
-        std::printf("[shell] mean relative error of uniform u x B: %.2e -> %.2e -> %.2e on halving h\n", c[0], c[1], c[2]);
-        CHECK(c[1] < 0.65 * c[0] && c[2] < 0.65 * c[1]); // consistent: first order in the face warp
-        for (int nw : {3, 5, 6, 8}) test_uniform(("wheel" + std::to_string(nw)).c_str(), make_wheel(nw, 3), true);
+        for (int nw : {3, 5, 6, 8}) test_uniform(("wheel" + std::to_string(nw)).c_str(), make_wheel(nw, 3));
     }
     test_parallel("hanging", hang, MPI_COMM_WORLD);
     test_parallel("shell", shell, MPI_COMM_WORLD);
+    test_parallel("warped hanging", warped, MPI_COMM_WORLD);
     test_parallel("wheel5", make_wheel(5, 6), MPI_COMM_WORLD);
     test_parallel("wheel6", make_wheel(6, 6), MPI_COMM_WORLD);
     int fails = g_failures, all = 0;

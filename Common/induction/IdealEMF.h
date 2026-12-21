@@ -4,7 +4,7 @@
 //
 // Face candidates (Gardiner-Stone type, Cartesian form of the legacy Mercury scheme)
 //     F_f   = 1/2 (F_L + F_R) - 1/2 a_f (B_R^ind - B_L^ind),   F_X = (u_X.n) B_X^tot - u_X B_f^tot,n
-//     E_f   = - n x F_f                                         (tangential to the face)
+//     E_f   = - n x F_f + n [n . average(B_tot x u)]             (complete for warped faces)
 // with n the canonical face normal pointing from cell L to cell R (L = cell whose c2f sign is +1) and
 // a_f = max(|u_L.n|, |u_R.n|).  A face on the domain boundary uses its single cell (no dissipation).
 //
@@ -12,7 +12,9 @@
 //     E_e = sum_f w_{e,f} E_f . t_e                             central part, w from the dual face of e
 //         + 2 C sum_f omega_f a_{e,f} (t_e . (m_f x n_f)) B_n,f   transverse upwind (UCT) part
 // m_f is the unit in-face direction pointing away from the edge, a_{e,f} = max over cells at e of |u.m_f|,
-// B_n,f = phi_ind,f / |A_f|.  omega_f are the weights w_{e,f} minimally corrected (per edge, 2x2 solve) so
+// B_n,f = phi_ind,f / |A_f| - n_f . sum_c w_{e,c} B_ind,c. On split hexahedral stencils
+// (a face with >4 edges or a cell with >6 faces), use omega = w and a common maximum |u x t_hat|.
+// Otherwise omega_f are the weights w_{e,f} minimally corrected (per edge, 2x2 solve) so
 // that the UCT part vanishes identically for a uniform B whatever the valence; on a regular hexahedral
 // edge omega = w = 1/4 and the legacy formula is reproduced exactly (see tests/test_ideal_emf.cpp).
 //

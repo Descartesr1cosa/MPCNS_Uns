@@ -50,7 +50,15 @@ void add_ideal_emf(const LocalMesh &lm, const Geometry &geo, const IdealInputs &
         }
         else
             F = flux(cx.f2c.idx[cx.f2c.begin(f)]);
-        Ef[f] = -1.0 * cross(n, F);
+        // A hanging edge need not lie in the plane of the area vector.
+        // Complete the tangential Riemann EMF with the physical normal
+        // component. This leaves every planar edge projection unchanged.
+        auto normal_emf = [&](Id c) {
+            return dot(n, cross(vec3(in.B_cell_tot, c), vec3(in.u_cell, c)));
+        };
+        const double En = 0.5 * (normal_emf(cx.f2c.idx[cx.f2c.begin(f)]) +
+                                 normal_emf(cx.f2c.idx[cx.f2c.end(f) - 1]));
+        Ef[f] = -1.0 * cross(n, F) + En * n;
         return Ef[f];
     };
 
@@ -70,11 +78,13 @@ void add_ideal_emf(const LocalMesh &lm, const Geometry &geo, const IdealInputs &
 
         // central part: weighted face candidates
         double Ec = 0;
+        bool transition = false;
         w.assign(nf, 0.0); m.assign(nf, Vec3()); nrm.assign(nf, Vec3()); aef.assign(nf, 0.0);
         for (int i = 0; i < nf; ++i)
         {
             const Id f = cx.e2f.idx[f0 + i];
             w[i] = geo.ef_weight[f0 + i];
+            transition |= cx.f2e.count(f) > 4;
             Ec += w[i] * dot(face_candidate(f), t);
             Vec3 v = geo.face_center[f] - geo.edge_mid[e];
             v -= dot(v, th) * th;
@@ -82,13 +92,36 @@ void add_ideal_emf(const LocalMesh &lm, const Geometry &geo, const IdealInputs &
             m[i] = nv > 0 ? (1.0 / nv) * v : Vec3();
             nrm[i] = (1.0 / geo.face_area_mag[f]) * geo.face_area[f];
         }
-        // transverse speeds: max over the cells at the edge of |u . m_f|
+        // Use a single reference field for the entire dual face. Subtract
+        // it before upwinding: a constant induced field must give zero
+        // even if a warped normal has a component along the edge.
+        Vec3 Be;
+        double transverse = 0;
         for (std::int64_t k = geo.ec_ptr[e]; k < geo.ec_ptr[e + 1]; ++k)
         {
-            const Vec3 u = vec3(in.u_cell, geo.ec_cell[k]);
+            const Id c = geo.ec_cell[k];
+            const Vec3 u = vec3(in.u_cell, c);
+            transition |= cx.c2f.count(c) > 6;
+            Be += geo.ec_weight[k] * vec3(in.B_cell_ind, c);
+            transverse = std::max(transverse, norm(cross(u, th)));
             for (int i = 0; i < nf; ++i) aef[i] = std::max(aef[i], std::abs(dot(u, m[i])));
         }
-        // Weights corrected so that a uniform B gives no upwind term:  sum_f omega_f q_f = 0, omega = w (1 - q.lambda).
+        // Split faces have no opposing one-to-one stencil. Use positive
+        // dual weights and one Rusanov speed bounding every |u.m_f|.
+        // On conforming stencils keep the directional UCT weights.
+        if (transition)
+        {
+            double Eu = 0;
+            for (int i = 0; i < nf; ++i)
+            {
+                const Id f = cx.e2f.idx[f0 + i];
+                const double sig = dot(th, cross(m[i], nrm[i]));
+                Eu += w[i] * transverse * sig * (in.phi_ind[f] / geo.face_area_mag[f] - dot(nrm[i], Be));
+            }
+            E[e] += Ec + 2.0 * prm.cuct * L * Eu;
+            continue;
+        }
+        // sum_f omega_f q_f = 0 in the transverse plane, omega = w (1 - q.lambda).
         // The constraint lives in the 2-D plane normal to the edge (a component along the edge, present on warped faces,
         // would distort the weights by O(1)); solving a 2x2 system in an orthonormal basis of that plane keeps the
         // problem well conditioned, whereas a regularised 3x3 solve cancels catastrophically along the edge direction.
@@ -122,7 +155,7 @@ void add_ideal_emf(const LocalMesh &lm, const Geometry &geo, const IdealInputs &
             const Id f = cx.e2f.idx[f0 + i];
             const double omega = w[i] * (1.0 - (qa[i] * l1 + qb[i] * l2));
             const double sig = dot(th, cross(m[i], nrm[i]));
-            Eu += omega * aef[i] * sig * (in.phi_ind[f] / geo.face_area_mag[f]);
+            Eu += omega * aef[i] * sig * (in.phi_ind[f] / geo.face_area_mag[f] - dot(nrm[i], Be));
         }
         E[e] += Ec + 2.0 * prm.cuct * L * Eu;
     }
